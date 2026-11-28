@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="QuantCore AI"/>
+  <meta name="theme-color" content="#0f172a"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <title>QuantCore AI Terminal - Local Multi-Horizon & Sentiment Engine</title>
+  
+  <!-- Fonts (with robust offline fallbacks) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+
+  <!-- Local Plotly Engine (Zero CDN Dependency) -->
+  <script src="/static/js/plotly.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      --canvas: #f8fafc;
+      --card-dark: #0f172a;
+      --card-inner: #161f30;
+      --card-high: #1e293b;
+      --card-lowest: #0b0f17;
+      --border-dark: #334155;
+      --border-light: #e2e8f0;
+      --amber: #f59e0b;
+      --amber-glow: rgba(245, 158, 11, 0.2);
+      --amber-dark: #d97706;
+      --emerald: #10b981;
+      --emerald-glow: rgba(16, 185, 129, 0.2);
+      --rose: #f43f5e;
+      --rose-glow: rgba(244, 63, 94, 0.2);
+      --sky: #38bdf8;
+      --slate-text: #94a3b8;
+      --white-text: #f1f5f9;
+    }
+
+    body {
+      background-color: var(--canvas);
+      color: #0f172a;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f17; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Utilities */
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .gap-1 { gap: 0.25rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-6 { gap: 1.5rem; }
+
+    /* Top Sticky Header */
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 52px;
+      background-color: var(--card-dark);
+      border-bottom: 1px solid var(--border-dark);
+      z-index: 100;
+      padding: 0 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .brand-logo-area {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 14px;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .local-core-pill {
+      background: var(--card-high);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      padding: 2px 8px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fde68a;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f59e0b;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* Main Navigation Tabs */
+    nav.main-nav {
+      display: flex;
+      align-items: center;
+      height: 100%;
+      gap: 2px;
+    }
+
+    .nav-btn {
+      height: 52px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+
+    .nav-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .nav-btn.active {
+      color: #fbbf24;
+      background: var(--card-inner);
+      border-bottom: 2px solid #f59e0b;
+      font-weight: 800;
+    }
+
+    /* Ticker Marquee Chips */
+    .ticker-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .ticker-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ticker-chip {
+      background: var(--card-inner);
+      border: 1px solid var(--border-dark);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #e2e8f0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ticker-chip:hover, .ticker-chip.active {
+      background: var(--card-high);
+      border-color: #f59e0b;
+      color: #fff;
+    }
+
+    .ticker-chip .sym { font-weight: 700; }
+    .ticker-chip .val { color: #cbd5e1; }
+    .ticker-chip .up { color: #10b981; font-weight: 700; }
+    .ticker-chip .down { color: #f43f5e; font-weight: 700; }
+
+    /* Hardware Telemetry */
+    .hardware-pill {
+      background: var(--card-high);
+      border: 1px solid var(--border-dark);
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    .hardware-pill strong { color: #f59e0b; }
+
+    /* Page View Containers */
+    main.app-viewport {
+      margin-top: 52px;
+      padding: 0.75rem;
+      width: 100%;
+      min-height: calc(100vh - 52px);
+    }
+
+    .page-view {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .page-view.active-view {
+      display: flex;
+    }
+
+    /* Modules */
+    .module-dark {
+      background-color: var(--card-dark);
+      border: 1px solid var(--border-dark);
+      border-radius: 6px;
+      padding: 0.75rem;
+      color: var(--white-text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    .module-light {
+      background-color: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      padding: 0.75rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    /* Omnibar Section */
+    .omnibar-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .search-field {
+      flex: 1;
+      min-width: 320px;
+      background: var(--card-lowest);
+      border: 1px solid var(--border-dark);
+      border-radius: 4px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.2s;
+    }
+
+    .search-field:focus-within {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 1px var(--amber);
+    }
+
+    .search-field input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .search-field input::placeholder {
+      color: #64748b;
+    }
+
+    .select-dark {
+      background: var(--card-inner);
+      border: 1px solid var(--border-dark);
+      color: #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .btn-run {
+      background: #f59e0b;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 7px 18px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.35);
+      transition: all 0.15s ease;
+    }
+
+    .btn-run:hover {
+      background: #fbbf24;
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.55);
+      transform: translateY(-1px);
+    }
+
+    /* Scorecard Grid */
+    .scorecard-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 1024px) {
+      .scorecard-grid { grid-template-columns: 5fr 7fr; }
+    }
+
+    .hero-price {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: #ffffff;
+    }
+
+    .tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+      .tiles-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .kpi-tile {
+      background: var(--card-inner);
+      border: 1px solid var(--border-dark);
+      border-radius: 4px;
+      padding: 0.6rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #94a3b8;
+      letter-spacing: 0.05em;
+    }
+
+    .kpi-value {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 3px 0;
+    }
+
+    /* 5-Day Strip */
+    .day-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.5rem;
+    }
+
+    .day-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 0.65rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .day-box:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+    }
+
+    .day-box.bullish { border-left: 4px solid var(--emerald); }
+    .day-box.bearish { border-left: 4px solid var(--rose); }
+
+    /* Workspace 2-col */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 1024px) {
+      .workspace-grid { grid-template-columns: 2fr 1fr; }
+    }
+
+    /* Screener Table */
+    .screener-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .screener-table th {
+      background: #f1f5f9;
+      color: #475569;
+      padding: 8px 10px;
+      text-align: left;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-bottom: 2px solid #cbd5e1;
+    }
+
+    .screener-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    .screener-table tr:hover td {
+      background: #f8fafc;
+    }
+
+    .filter-tab-btn {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .filter-tab-btn.active {
+      background: #0f172a;
+      color: #f59e0b;
+      border-color: #0f172a;
+    }
+
+    /* Badge Pills */
+    .badge-signal {
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      display: inline-block;
+    }
+
+    .badge-signal.strong-buy { background: #059669; color: #fff; box-shadow: 0 0 8px rgba(16,185,129,0.3); }
+    .badge-signal.buy { background: #10b981; color: #fff; }
+    .badge-signal.neutral { background: #475569; color: #f1f5f9; }
+    .badge-signal.sell { background: #e11d48; color: #fff; }
+    .badge-signal.strong-sell { background: #9f1239; color: #fff; box-shadow: 0 0 8px rgba(244,63,94,0.3); }
+
+    .btn-action-sm {
+      background: #f59e0b;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 10px;
+      padding: 3px 8px;
+      border: none;
+      border-radius: 3px;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    .btn-action-sm:hover { background: #fbbf24; }
+
+    /* Spinner */
+    .spinner-sm {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(15, 23, 42, 0.2);
+      border-top-color: #0f172a;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Mobile Safe Area & Layout */
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    /* Mobile Bottom Navigation Bar (App Dock) */
+    .mobile-bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(56px + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background-color: #0b0f19;
+      border-top: 1px solid #1e293b;
+      z-index: 1000;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+    }
+
+    .mobile-nav-item {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: #94a3b8;
+      background: transparent;
+      border: none;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      touch-action: manipulation;
+      user-select: none;
+      position: relative;
+    }
+
+    .mobile-nav-item svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+      transition: transform 0.15s;
+    }
+
+    .mobile-nav-item.active {
+      color: #f59e0b;
+    }
+
+    .mobile-nav-item.active::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 20%;
+      right: 20%;
+      height: 2px;
+      background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
+    }
+
+    .mobile-nav-item.active svg {
+      transform: scale(1.15);
+      fill: #f59e0b;
+    }
+
+    /* Mobile Connect Pill */
+    .btn-mobile-connect {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-mobile-connect:hover {
+      background: rgba(245, 158, 11, 0.3);
+      color: #fff;
+    }
+
+    /* Modal Sheet for Mobile Connect / QR */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-overlay.open {
+      display: flex;
+    }
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      max-width: 440px;
+      width: 100%;
+      padding: 1.5rem;
+      color: #f1f5f9;
+      box-shadow: 0 16px 36px rgba(0,0,0,0.6);
+      position: relative;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 768px) {
+      body {
+        padding-bottom: calc(64px + var(--safe-bottom));
+      }
+
+      header {
+        height: 48px;
+        padding: 0 0.6rem;
+      }
+
+      .main-nav {
+        display: none !important;
+      }
+
+      .ticker-bar {
+        display: none !important;
+      }
+
+      .hardware-pill-desktop {
+        display: none !important;
+      }
+
+      .mobile-bottom-nav {
+        display: flex !important;
+      }
+
+      main.app-viewport {
+        margin-top: 48px;
+        padding: 0.5rem;
+      }
+
+      .search-field {
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+      .search-field input {
+        font-size: 16px !important; /* Prevents auto-zoom in iOS Safari */
+      }
+
+      .omnibar-wrapper form {
+        width: 100%;
+      }
+
+      .hero-price {
+        font-size: 28px !important;
+      }
+
+      .tiles-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+      }
+
+      .day-strip {
+        display: flex !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x mandatory;
+        padding-bottom: 6px;
+      }
+
+      .day-box {
+        min-width: 145px !important;
+        flex-shrink: 0 !important;
+        scroll-snap-align: start;
+      }
+
+      #candlestick-chart {
+        height: 350px !important;
+      }
+
+      #mc-chart {
+        height: 250px !important;
+      }
+
+      .scorecard-grid div:first-child {
+        border-right: none !important;
+        border-bottom: 1px solid var(--border-dark);
+        padding-bottom: 0.75rem;
+        padding-right: 0 !important;
+      }
+
+      /* Sticky first column in screener table for mobile horizontal swiping */
+      .screener-table th:first-child,
+      .screener-table td:first-child {
+        position: sticky;
+        left: 0;
+        background: #ffffff;
+        z-index: 2;
+        box-shadow: 2px 0 5px rgba(0,0,0,0.06);
+      }
+      .screener-table tr:hover td:first-child {
+        background: #f8fafc;
+      }
+
+      .mobile-hidden-text {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================= -->
+  <!-- 1. PERSISTENT GLOBAL HEADER                                              -->
+  <!-- ========================================================================= -->
+  <header>
+    <!-- Brand Mark & Mode -->
+    <div class="brand-logo-area">
+      <div class="brand-icon">Q</div>
+      <div class="brand-title">QUANTCORE AI</div>
+      <div class="local-core-pill">
+        <span class="pulse-dot"></span>
+        <span>LOCAL CORE • 0ms</span>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="main-nav">
+      <button class="nav-btn active" onclick="switchTab('terminal-analyst')">TERMINAL ANALYST</button>
+      <button class="nav-btn" onclick="switchTab('ai-thesis-memo')">AI THESIS MEMO</button>
+      <button class="nav-btn" onclick="switchTab('asset-screener')">ASSET SCREENER</button>
+      <button class="nav-btn" onclick="switchTab('local-core-engine')">LOCAL CORE ENGINE</button>
+    </nav>
+
+    <!-- Marquee Ticker Bar (Clicking any ticker immediately analyzes it) -->
+    <div class="ticker-bar">
+      <div class="ticker-chip" onclick="quickAnalyze('BTC-USD')"><span class="sym">BTC</span> <span class="val">$94.2k</span> <span class="up">+2.8%</span></div>
+      <div class="ticker-chip" onclick="quickAnalyze('ETH-USD')"><span class="sym">ETH</span> <span class="val">$3.4k</span> <span class="up">+1.4%</span></div>
+      <div class="ticker-chip" onclick="quickAnalyze('SOL-USD')"><span class="sym">SOL</span> <span class="val">$192.4</span> <span class="up">+5.6%</span></div>
+      <div class="ticker-chip" onclick="quickAnalyze('NVDA')"><span class="sym">NVDA</span> <span class="val">$142.85</span> <span class="up">+4.35%</span></div>
+      <div class="ticker-chip" onclick="quickAnalyze('AAPL')"><span class="sym">AAPL</span> <span class="val">$224.30</span> <span class="down">-0.4%</span></div>
+      <div class="ticker-chip" onclick="quickAnalyze('JAGRAN.NS')"><span class="sym">JAGRAN</span> <span class="val">₹68.26</span> <span class="up">+8.4%</span></div>
+      <div class="ticker-chip" onclick="quickAnalyze('TATSILV.NS')"><span class="sym">TATSILV</span> <span class="val">₹15.08</span> <span class="down">-1.2%</span></div>
+      <div class="ticker-chip" onclick="quickAnalyze('GC=F')"><span class="sym">GOLD</span> <span class="val">$2,735</span> <span class="up">+0.2%</span></div>
+    </div>
+
+    <!-- System Telemetry & Mobile Connect Right Wing -->
+    <div class="flex items-center gap-2">
+      <!-- 1-Tap Mobile Connect / QR Trigger -->
+      <button class="btn-mobile-connect" onclick="openMobileModal()" title="Open on Mobile / Scan QR">
+        <span>📱</span>
+        <span class="mobile-hidden-text">MOBILE CONNECT</span>
+      </button>
+
+      <div class="hardware-pill hardware-pill-desktop">
+        <span>CPU:</span> <strong id="head-cpu">12%</strong>
+        <span style="margin: 0 4px;">|</span>
+        <span>RAM:</span> <strong id="head-ram">11.7 GB</strong>
+      </div>
+      <div class="hardware-pill hardware-pill-desktop" style="border-color: rgba(56, 189, 248, 0.4); color: #bae6fd;">
+        <span class="pulse-dot" style="background:#38bdf8;"></span>
+        <span>AIR-GAPPED</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- MAIN APPLICATION VIEWPORT                                                 -->
+  <!-- ========================================================================= -->
+  <main class="app-viewport">
+
+    <!-- ======================================================================= -->
+    <!-- VIEW 1: TERMINAL ANALYST (Core Interactive Workspace)                   -->
+    <!-- ======================================================================= -->
+    <div id="view-terminal-analyst" class="page-view active-view">
+      
+      <!-- OMNIBAR SEARCH SECTION -->
+      <section class="module-dark omnibar-wrapper">
+        <form id="search-form" onsubmit="handleSearch(event)" class="flex-1 flex gap-2" style="flex-wrap: wrap;">
+          <div class="search-field">
+            <span class="font-mono text-amber" style="color:#f59e0b; font-weight:700;">&gt;_</span>
+            <input
+              id="query-input"
+              type="text"
+              value="NVDA"
+              placeholder="Enter ticker (AAPL, BTC-USD, JAGRAN.NS) or paste Groww / TradingView / Binance URL..."
+            />
+          </div>
+
+          <select id="range-select" class="select-dark">
+            <option value="3mo">3 Months</option>
+            <option value="6mo">6 Months</option>
+            <option value="1y" selected>1 Year</option>
+            <option value="2y">2 Years</option>
+          </select>
+
+          <button id="btn-analyze" type="submit" class="btn-run">
+            <span id="btn-text">RUN ANALYSIS</span>
+          </button>
+        </form>
+
+        <!-- Benchmark Comparators -->
+        <div class="flex items-center gap-1">
+          <button class="select-dark" onclick="compareWith('SPY')" style="font-size:10px; color:#34d399;">vs S&P 500 (+12.4%)</button>
+          <button class="select-dark" onclick="compareWith('QQQ')" style="font-size:10px; color:#38bdf8;">vs QQQ (+18.2%)</button>
+        </div>
+      </section>
+
+      <!-- ASSET EXECUTIVE SCORECARD -->
+      <section class="module-dark scorecard-grid">
+        <!-- Left Wing -->
+        <div class="flex flex-col justify-between pr-2" style="border-right: 1px solid var(--border-dark);">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <h1 id="asset-name" style="font-size: 18px; font-weight: 800; text-transform: uppercase;">NVIDIA CORP</h1>
+              <span id="asset-symbol" class="select-dark" style="padding: 2px 6px; font-size:11px; color:#38bdf8;">NASDAQ: NVDA</span>
+              <span id="asset-exchange" class="select-dark" style="padding: 2px 6px; font-size:10px; color:#94a3b8;">SEMICONDUCTORS</span>
+            </div>
+            <div class="flex items-center gap-1 font-mono" style="font-size:10px; color:#fbbf24;">
+              <span class="pulse-dot"></span> LIVE LOCAL IPC
+            </div>
+          </div>
+
+          <div class="flex items-baseline gap-3 mt-3">
+            <span id="hero-price" class="hero-price font-mono">$142.85</span>
+            <span id="currency-badge" class="font-mono text-slate-text" style="font-size:12px;">USD</span>
+            <div id="price-change-pill" class="badge-signal strong-buy font-mono" style="font-size:12px;">
+              +4.35% Today
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Wing (4 KPI Tiles) -->
+        <div class="tiles-grid">
+          <!-- Tile 1: Signal Matrix -->
+          <div class="kpi-tile">
+            <span class="kpi-label">SIGNAL MATRIX</span>
+            <div id="score-signal-badge" class="badge-signal strong-buy" style="font-size:12px; margin:4px 0;">STRONG BUY</div>
+            <span class="font-mono text-slate-text" style="font-size:10px;">Confluence (5/5)</span>
+          </div>
+
+          <!-- Tile 2: Composite Score -->
+          <div class="kpi-tile">
+            <span class="kpi-label">COMPOSITE SCORE</span>
+            <div class="kpi-value font-mono" style="color:#f59e0b;" id="score-val">+84 <span style="font-size:11px; color:#64748b;">/ 100</span></div>
+            <div style="width:100%; height:4px; background:#1e293b; border-radius:2px; overflow:hidden;">
+              <div id="score-bar" style="width:84%; height:100%; background:#f59e0b;"></div>
+            </div>
+          </div>
+
+          <!-- Tile 3: 5-Day Win Prob -->
+          <div class="kpi-tile">
+            <span class="kpi-label">5-DAY WIN PROB</span>
+            <div id="win-prob-val" class="kpi-value font-mono" style="color:#38bdf8;">78.4%</div>
+            <span class="font-mono" style="font-size:10px; color:#7dd3fc;">STATISTICAL EDGE</span>
+          </div>
+
+          <!-- Tile 4: Max Exp. Gain -->
+          <div class="kpi-tile">
+            <span class="kpi-label">MAX EXP. GAIN</span>
+            <div id="max-gain-val" class="kpi-value font-mono" style="color:#10b981;">+14.20%</div>
+            <span id="max-gain-target" class="font-mono text-slate-text" style="font-size:10px;">TARGET: $163.13</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5-DAY MULTI-HORIZON PROJECTION STRIP -->
+      <section>
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; letter-spacing: 0.05em; margin-bottom: 6px;">
+          5-Day Forward Multi-Horizon Projections (Local ML Ensemble)
+        </div>
+        <div id="daywise-strip" class="day-strip">
+          <!-- Rendered dynamically -->
+        </div>
+      </section>
+
+      <!-- MAIN TRADING WORKSPACE: CHART (2/3) + TRADE SETUP (1/3) -->
+      <section class="workspace-grid">
+        <!-- Candlestick Chart Pane -->
+        <div class="module-dark flex flex-col justify-between">
+          <div class="flex items-center justify-between" style="padding-bottom: 6px; border-bottom: 1px solid var(--border-dark);">
+            <div class="flex items-center gap-2 font-mono" style="font-size:11px; font-weight:700;">
+              <span style="color:#f59e0b;">OHLCV INTERACTIVE CHART</span>
+              <span class="text-slate-text">|</span>
+              <span style="color:#38bdf8;">EMA 9</span>
+              <span style="color:#a855f7;">EMA 21</span>
+              <span style="color:#f59e0b;">SMA 50</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button class="select-dark" onclick="toggleIndicators('bb')" style="font-size:9px;">BOLLINGER BANDS</button>
+              <button class="select-dark" onclick="exportChartPng()" style="font-size:9px;">EXPORT PNG</button>
+            </div>
+          </div>
+          <div id="candlestick-chart" style="width:100%; height:460px;"></div>
+        </div>
+
+        <!-- Actionable Trade Setup Panel -->
+        <div class="module-dark flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--border-dark);">
+              <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.04em;">TRADE EXECUTION LADDER</span>
+              <span id="trade-dir-badge" class="badge-signal strong-buy font-mono">LONG / BUY</span>
+            </div>
+
+            <div style="margin-top: 10px; display:flex; flex-direction:column; gap:6px;">
+              <div class="kpi-tile" style="padding:6px 10px;">
+                <span class="kpi-label">Optimal Entry Range</span>
+                <span id="trade-entry-val" class="font-mono" style="font-weight:700; color:#fff;">$141.50 - $143.00</span>
+              </div>
+
+              <div class="kpi-tile" style="padding:6px 10px; background: rgba(16, 185, 129, 0.08); border-color: rgba(16,185,129,0.3);">
+                <div class="flex justify-between items-center">
+                  <span class="kpi-label" style="color:#34d399;">Take-Profit 1 (Target)</span>
+                  <span id="trade-tp1-pct" class="font-mono" style="color:#10b981; font-weight:700;">+3.5%</span>
+                </div>
+                <span id="trade-tp1-val" class="font-mono" style="font-size:14px; font-weight:800; color:#6ee7b7;">$148.20</span>
+              </div>
+
+              <div class="kpi-tile" style="padding:6px 10px; background: rgba(16, 185, 129, 0.15); border-color: rgba(16,185,129,0.5);">
+                <div class="flex justify-between items-center">
+                  <span class="kpi-label" style="color:#6ee7b7;">Take-Profit 2 (Max Upside)</span>
+                  <span id="trade-tp2-pct" class="font-mono" style="color:#10b981; font-weight:800;">+10.2%</span>
+                </div>
+                <span id="trade-tp2-val" class="font-mono" style="font-size:16px; font-weight:800; color:#10b981;">$157.40</span>
+              </div>
+
+              <div class="kpi-tile" style="padding:6px 10px; background: rgba(244, 63, 94, 0.08); border-color: rgba(244,63,94,0.3);">
+                <div class="flex justify-between items-center">
+                  <span class="kpi-label" style="color:#fb7185;">Stop-Loss (ATR Calibrated)</span>
+                  <span id="trade-sl-pct" class="font-mono" style="color:#f43f5e; font-weight:700;">-4.1%</span>
+                </div>
+                <span id="trade-sl-val" class="font-mono" style="font-size:14px; font-weight:800; color:#fca5a5;">$137.00</span>
+              </div>
+
+              <div class="flex justify-between items-center pt-1" style="font-size:11px;">
+                <span class="text-slate-text">Risk / Reward Ratio:</span>
+                <span id="trade-rr-val" class="font-mono" style="font-weight:800; color:#fff;">1 : 2.50</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Indicator Telemetry Grid -->
+          <div style="border-top: 1px solid var(--border-dark); padding-top: 8px; margin-top: 10px;">
+            <div class="kpi-label" style="margin-bottom: 4px;">QUANT TELEMETRY READINGS</div>
+            <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap: 4px;">
+              <div class="kpi-tile" style="padding:4px 8px;">
+                <span class="kpi-label">RSI (14)</span>
+                <span id="telemetry-rsi" class="font-mono" style="font-weight:700; color:#fff;">58.4</span>
+              </div>
+              <div class="kpi-tile" style="padding:4px 8px;">
+                <span class="kpi-label">MACD HIST</span>
+                <span id="telemetry-macd" class="font-mono" style="font-weight:700; color:#10b981;">+0.42</span>
+              </div>
+              <div class="kpi-tile" style="padding:4px 8px;">
+                <span class="kpi-label">ATR (14)</span>
+                <span id="telemetry-atr" class="font-mono" style="font-weight:700; color:#fff;">$3.80 (2.7%)</span>
+              </div>
+              <div class="kpi-tile" style="padding:4px 8px;">
+                <span class="kpi-label">VOL RATIO</span>
+                <span id="telemetry-vol" class="font-mono" style="font-weight:700; color:#fff;">1.42x avg</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MONTE CARLO (1/2) + NEWS SENTIMENT (1/2) -->
+      <section style="display:grid; grid-template-columns: 1fr; gap:0.75rem;" class="lg:grid-cols-2">
+        <!-- Monte Carlo Stochastic Cone -->
+        <div class="module-dark flex flex-col justify-between">
+          <div class="flex justify-between items-center pb-1" style="border-bottom: 1px solid var(--border-dark);">
+            <span style="font-size: 11px; font-weight: 700; color: #94a3b8;">15-DAY STOCHASTIC MONTE CARLO (1,000 PATHS)</span>
+            <span id="mc-prob-badge" class="badge-signal" style="background:#1e293b; color:#38bdf8; border:1px solid #38bdf8;">68% PROFIT PROB</span>
+          </div>
+          <div id="mc-chart" style="width:100%; height:280px;"></div>
+        </div>
+
+        <!-- Internet News & Financial Sentiment -->
+        <div class="module-dark flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center pb-1" style="border-bottom: 1px solid var(--border-dark);">
+              <span style="font-size: 11px; font-weight: 700; color: #94a3b8;">REAL-TIME INTERNET NEWS SENTIMENT</span>
+              <span id="sentiment-badge" class="badge-signal" style="background:rgba(16,185,129,0.2); color:#10b981; border:1px solid #10b981;">BULLISH (+35)</span>
+            </div>
+
+            <!-- Sentiment Ratio Progress Bar -->
+            <div style="margin: 8px 0;">
+              <div class="flex justify-between font-mono" style="font-size:10px; margin-bottom: 3px;">
+                <span id="sent-bull-pct" style="color:#10b981;">50% Bullish</span>
+                <span id="sent-neut-pct" style="color:#94a3b8;">30% Neutral</span>
+                <span id="sent-bear-pct" style="color:#f43f5e;">20% Bearish</span>
+              </div>
+              <div style="height:6px; width:100%; background:#1e293b; border-radius:3px; overflow:hidden; display:flex;">
+                <div id="sent-bar-bull" style="background:#10b981; width:50%;"></div>
+                <div id="sent-bar-neut" style="background:#64748b; width:30%;"></div>
+                <div id="sent-bar-bear" style="background:#f43f5e; width:20%;"></div>
+              </div>
+            </div>
+
+            <!-- Scraped Articles Feed -->
+            <div id="news-feed" style="max-height: 200px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; padding-right:2px;">
+              <!-- Dynamic news items -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI EXECUTIVE THESIS & INVALUATION MEMO -->
+      <section class="module-dark" style="border-left: 4px solid var(--amber);">
+        <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--border-dark);">
+          <div class="flex items-center gap-2">
+            <span style="color:#f59e0b; font-weight:800; font-size:14px;">⚡ AI QUANTITATIVE THESIS MEMO</span>
+            <span class="select-dark" style="font-size:9px; color:#a855f7;">OLLAMA LOCAL REASONING READY</span>
+          </div>
+          <button class="btn-action-sm" onclick="switchTab('ai-thesis-memo')">READ FULL MEMO &gt;</button>
+        </div>
+        <p id="ai-thesis-summary" style="font-size: 13px; line-height: 1.6; color: #cbd5e1; margin-top: 8px;">
+          Running local AI financial reasoning models on historical volatility and order flow...
+        </p>
+      </section>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- VIEW 2: AI THESIS MEMO (Deep Institutional Report)                      -->
+    <!-- ======================================================================= -->
+    <div id="view-ai-thesis-memo" class="page-view">
+      <div class="module-light flex items-center justify-between" style="border-left: 4px solid #f59e0b;">
+        <div>
+          <h2 style="font-size: 18px; font-weight: 800; text-transform: uppercase;">INSTITUTIONAL AI THESIS MEMO</h2>
+          <p style="color: #64748b; font-size: 12px;">Deep quantitative catalyst evaluation, downside risk invalidation, and multi-horizon target synthesis.</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn-run" onclick="window.print()">
+            <span>EXPORT / PRINT PDF</span>
+          </button>
+          <button class="select-dark" onclick="reRunAnalysis()" style="background:#0f172a; color:#fff;">
+            <span>RE-RUN THESIS</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Executive Overview Card -->
+      <div class="module-dark">
+        <h3 style="font-size: 13px; font-weight: 700; color: #f59e0b; text-transform: uppercase; margin-bottom: 8px;">1. Executive Investment Summary</h3>
+        <p id="memo-full-summary" style="font-size: 14px; line-height: 1.7; color: #e2e8f0;">
+          Loading institutional thesis...
+        </p>
+      </div>
+
+      <!-- 2-Col Matrix: Bull Catalysts vs Bear Risks -->
+      <div style="display: grid; grid-template-columns: 1fr; gap: 0.75rem;" class="md:grid-cols-2">
+        <div class="module-light" style="border-top: 3px solid #10b981;">
+          <h3 style="font-size: 12px; font-weight: 800; color: #059669; text-transform: uppercase; margin-bottom: 8px;">
+            2. Structural Bull Catalysts & Technical Signals
+          </h3>
+          <ul id="memo-bull-list" style="padding-left: 18px; color: #334155; font-size: 13px; line-height: 1.6;">
+            <li>Loading catalysts...</li>
+          </ul>
+        </div>
+
+        <div class="module-light" style="border-top: 3px solid #f43f5e;">
+          <h3 style="font-size: 12px; font-weight: 800; color: #e11d48; text-transform: uppercase; margin-bottom: 8px;">
+            3. Downside Risk Factors & Invalidation Floor
+          </h3>
+          <ul id="memo-bear-list" style="padding-left: 18px; color: #334155; font-size: 13px; line-height: 1.6;">
+            <li>Loading risk factors...</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Day-by-Day Forecast Narrative -->
+      <div class="module-light">
+        <h3 style="font-size: 12px; font-weight: 800; color: #0f172a; text-transform: uppercase; margin-bottom: 8px;">
+          4. Multi-Horizon Price Trajectory Forecast (T+1 to T+5)
+        </h3>
+        <div id="memo-daywise-narrative" style="display:flex; flex-direction:column; gap:6px; font-size:13px; color:#334155;">
+          <!-- Daywise breakdown lines -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- VIEW 3: ASSET SCREENER (Live Multi-Asset Quant Filter)                   -->
+    <!-- ======================================================================= -->
+    <div id="view-asset-screener" class="page-view">
+      <!-- Filter Ribbon -->
+      <div class="module-light flex items-center justify-between" style="flex-wrap: wrap; gap: 0.75rem;">
+        <div class="flex items-center gap-1 overflow-x-auto">
+          <button class="filter-tab-btn active" onclick="filterScreener('all', this)">ALL ASSETS (28)</button>
+          <button class="filter-tab-btn" onclick="filterScreener('us_tech', this)">US TECH & GROWTH</button>
+          <button class="filter-tab-btn" onclick="filterScreener('indian_nse', this)">INDIAN EQUITIES (NSE)</button>
+          <button class="filter-tab-btn" onclick="filterScreener('crypto', this)">CRYPTO ASSETS</button>
+          <button class="filter-tab-btn" onclick="filterScreener('commodities', this)">COMMODITIES & FOREX</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input
+            id="screener-search"
+            type="text"
+            placeholder="Search symbol, company, or sector..."
+            oninput="handleScreenerSearch(this.value)"
+            class="select-dark"
+            style="background:#f1f5f9; color:#0f172a; border-color:#cbd5e1; width:220px;"
+          />
+          <button class="btn-run" onclick="refreshScreener()" style="padding:4px 10px; font-size:10px;">
+            <span>REFRESH</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Screener Data Table -->
+      <div class="module-light" style="padding: 0; overflow-x: auto;">
+        <table class="screener-table">
+          <thead>
+            <tr>
+              <th onclick="sortScreener('symbol')">TICKER & ASSET</th>
+              <th onclick="sortScreener('sector')">SECTOR / CATEGORY</th>
+              <th onclick="sortScreener('price')">CURRENT PRICE</th>
+              <th onclick="sortScreener('change_pct')">24H CHANGE</th>
+              <th onclick="sortScreener('signal')">TECHNICAL SIGNAL</th>
+              <th onclick="sortScreener('score')">SCORE</th>
+              <th onclick="sortScreener('win_prob')">5-DAY WIN PROB</th>
+              <th onclick="sortScreener('max_gain')">MAX PROFIT POTENTIAL</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody id="screener-tbody">
+            <tr>
+              <td colspan="9" style="text-align: center; padding: 2rem; color: #64748b;">
+                <div class="flex items-center justify-center gap-2">
+                  <div class="spinner-sm"></div>
+                  <span>Scanning multi-asset universe with local ML models...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- VIEW 4: LOCAL CORE ENGINE (Telemetry, Hardware, & Models)              -->
+    <!-- ======================================================================= -->
+    <div id="view-local-core-engine" class="page-view">
+      <!-- Engine Status Header -->
+      <div class="module-dark flex items-center justify-between" style="border-left: 4px solid #38bdf8;">
+        <div>
+          <h2 style="font-size: 16px; font-weight: 800; text-transform: uppercase;">LOCAL CORE ENGINE &amp; HARDWARE TELEMETRY</h2>
+          <p style="color: #94a3b8; font-size: 11px;">Deterministic zero-latency analytical runtime running fully on-device.</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn-run" onclick="purgeCache()" style="background:#e11d48; color:#fff;">
+            <span>PURGE CACHE</span>
+          </button>
+          <button class="select-dark" onclick="fetchTelemetry()">
+            <span>REFRESH STATS</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hardware Meters Grid -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
+        <div class="module-dark kpi-tile">
+          <span class="kpi-label">CPU UTILIZATION</span>
+          <div id="sys-cpu" class="kpi-value font-mono" style="color:#f59e0b;">12.4%</div>
+          <span id="sys-cores" class="font-mono text-slate-text" style="font-size:10px;">Local Host Cores Active</span>
+        </div>
+
+        <div class="module-dark kpi-tile">
+          <span class="kpi-label">SYSTEM MEMORY (RAM)</span>
+          <div id="sys-ram" class="kpi-value font-mono" style="color:#38bdf8;">11.72 / 15.6 GB</div>
+          <span id="sys-ram-pct" class="font-mono text-slate-text" style="font-size:10px;">75.0% In Use</span>
+        </div>
+
+        <div class="module-dark kpi-tile">
+          <span class="kpi-label">DRIVE D: STORAGE</span>
+          <div id="sys-disk" class="kpi-value font-mono" style="color:#10b981;">76.4 GB FREE</div>
+          <span class="font-mono text-slate-text" style="font-size:10px;">D:\AI-Trading-Analyst</span>
+        </div>
+
+        <div class="module-dark kpi-tile">
+          <span class="kpi-label">ACCELERATION COMPUTE</span>
+          <div id="sys-gpu" class="kpi-value font-mono" style="font-size:14px; color:#fde68a;">CPU / ONNX Runtime</div>
+          <span class="font-mono text-slate-text" style="font-size:10px;">Sub-Millisecond Inference</span>
+        </div>
+      </div>
+
+      <!-- Model Registry Table -->
+      <div class="module-dark">
+        <h3 style="font-size: 12px; font-weight: 700; color: #f59e0b; text-transform: uppercase; margin-bottom: 8px;">
+          Active Local Model Registry
+        </h3>
+        <div style="overflow-x: auto;">
+          <table class="screener-table" style="background:transparent; color:#f1f5f9;">
+            <thead>
+              <tr style="background:#161f30; border-bottom:1px solid #334155;">
+                <th style="background:#161f30; color:#94a3b8;">MODEL / PIPELINE</th>
+                <th style="background:#161f30; color:#94a3b8;">ALGORITHM</th>
+                <th style="background:#161f30; color:#94a3b8;">STATUS</th>
+                <th style="background:#161f30; color:#94a3b8;">INFERENCE LATENCY</th>
+                <th style="background:#161f30; color:#94a3b8;">MEMORY FOOTPRINT</th>
+                <th style="background:#161f30; color:#94a3b8;">DEVICE ACCEL</th>
+              </tr>
+            </thead>
+            <tbody id="models-tbody">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Mobile Phone & Local Wi-Fi Access Module -->
+      <div class="module-dark" style="border-left: 4px solid #f59e0b;">
+        <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--border-dark);">
+          <div class="flex items-center gap-2">
+            <span style="font-size:16px;">📱</span>
+            <span style="font-size: 13px; font-weight: 800; color: #f59e0b; text-transform: uppercase;">LOCAL WI-FI MOBILE CONNECT</span>
+          </div>
+          <button class="btn-action-sm" onclick="openMobileModal()">OPEN QR POPUP</button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:1.25rem; margin-top:10px;">
+          <div id="engine-qr-container" style="background:#0b0f17; padding:8px; border-radius:6px; border:1px solid #334155; width:120px; height:120px; display:flex; align-items:center; justify-content:center;">
+            <img id="engine-qr-img" src="" alt="Mobile QR Code" style="width:104px; height:104px; display:none; border-radius:3px;"/>
+            <span id="engine-qr-loading" class="spinner-sm"></span>
+          </div>
+          <div style="flex:1; min-width:240px; display:flex; flex-direction:column; gap:6px;">
+            <div style="font-size:12px; color:#cbd5e1;">
+              Access this trading terminal directly on your <strong>iPhone, iPad, or Android phone</strong> over your local Wi-Fi:
+            </div>
+            <div class="flex items-center gap-2" style="background:#161f30; padding:6px 10px; border-radius:4px; border:1px solid #334155;">
+              <span id="engine-mobile-url" class="font-mono" style="color:#fde68a; font-weight:700; font-size:12px;">http://127.0.0.1:5000/</span>
+              <button class="btn-action-sm" onclick="copyMobileUrl()" style="margin-left:auto;">COPY</button>
+            </div>
+            <div style="font-size:11px; color:#64748b;">
+              ✓ Mobile app layout with bottom navigation dock &bull; Touch-optimized charts &bull; Add to Home Screen support
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live API Bench Reference -->
+      <div class="module-dark">
+        <h3 style="font-size: 12px; font-weight: 700; color: #38bdf8; text-transform: uppercase; margin-bottom: 8px;">
+          REST API Verification Endpoints
+        </h3>
+        <div class="flex gap-2" style="flex-wrap: wrap;">
+          <a href="/api/analyze?q=NVDA" target="_blank" class="select-dark" style="color:#6ee7b7; text-decoration:none;">GET /api/analyze?q=NVDA &UpperRightArrow;</a>
+          <a href="/api/analyze?q=JAGRAN.NS" target="_blank" class="select-dark" style="color:#6ee7b7; text-decoration:none;">GET /api/analyze?q=JAGRAN.NS &UpperRightArrow;</a>
+          <a href="/api/screener" target="_blank" class="select-dark" style="color:#38bdf8; text-decoration:none;">GET /api/screener &UpperRightArrow;</a>
+          <a href="/api/system/status" target="_blank" class="select-dark" style="color:#fde68a; text-decoration:none;">GET /api/system/status &UpperRightArrow;</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MOBILE NATIVE BOTTOM NAVIGATION DOCK (Shown only on Mobile < 768px)       -->
+  <!-- ========================================================================= -->
+  <nav class="mobile-bottom-nav">
+    <button class="mobile-nav-item active" id="mob-nav-terminal" onclick="switchTab('terminal-analyst')">
+      <svg viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+      <span>Terminal</span>
+    </button>
+    <button class="mobile-nav-item" id="mob-nav-thesis" onclick="switchTab('ai-thesis-memo')">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+      <span>Thesis</span>
+    </button>
+    <button class="mobile-nav-item" id="mob-nav-screener" onclick="switchTab('asset-screener')">
+      <svg viewBox="0 0 24 24"><path d="M4 11h5V5H4v6zm0 7h5v-5H4v5zm6 0h5v-5h-5v5zm6 0h5v-5h-5v5zm-6-7h5V5h-5v6zm6-6v6h5V5h-5z"/></svg>
+      <span>Screener</span>
+    </button>
+    <button class="mobile-nav-item" id="mob-nav-engine" onclick="switchTab('local-core-engine')">
+      <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+      <span>Engine</span>
+    </button>
+  </nav>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: MOBILE CONNECT & QR CODE DIALOG                                    -->
+  <!-- ========================================================================= -->
+  <div id="mobile-modal" class="modal-overlay" onclick="closeMobileModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid #334155;">
+        <div class="flex items-center gap-2">
+          <span style="font-size:18px;">📱</span>
+          <span style="font-size:14px; font-weight:800; color:#fff; text-transform:uppercase;">CONNECT MOBILE PHONE</span>
+        </div>
+        <button onclick="closeMobileModal()" style="background:transparent; border:none; color:#94a3b8; font-size:20px; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+      <div class="flex flex-col items-center text-center mt-3 gap-3">
+        <p style="font-size:12px; color:#cbd5e1; line-height:1.5;">
+          Scan this QR code with your phone camera (iPhone or Android) to instantly open QuantCore AI Terminal on your local Wi-Fi:
+        </p>
+        <div id="qr-container" style="background:#0b0f17; padding:12px; border-radius:8px; border:1px solid #f59e0b; display:inline-block;">
+          <img id="qr-img" src="" alt="Mobile Access QR Code" style="width:180px; height:180px; display:none; border-radius:4px;"/>
+          <div id="qr-spinner" class="spinner-sm" style="width:28px; height:28px; margin:76px;"></div>
+        </div>
+        <div style="width:100%; background:#161f30; border:1px solid #334155; border-radius:4px; padding:8px 12px;" class="flex items-center justify-between gap-2">
+          <span id="mobile-url-text" class="font-mono" style="color:#fde68a; font-size:12px; font-weight:700; word-break:break-all;">Loading local Wi-Fi URL...</span>
+          <button class="btn-action-sm" onclick="copyMobileUrl()" style="flex-shrink:0;">COPY</button>
+        </div>
+        <div style="font-size:11px; color:#94a3b8; line-height:1.5; text-align:left; width:100%; background:#0b0f17; padding:10px 12px; border-radius:4px; border:1px solid #1e293b;">
+          💡 <strong>Pro Tip for Mobile:</strong><br/>
+          &bull; <strong>iOS (Safari):</strong> Tap <em>Share &gt; Add to Home Screen</em><br/>
+          &bull; <strong>Android (Chrome):</strong> Tap <em>&vellip; (Menu) &gt; Add to Home screen</em><br/>
+          This gives you a full-screen standalone trading app experience with zero browser address bar!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT MASTER CLIENT CONTROLLER                                      -->
+  <!-- ========================================================================= -->
+  <script>
+    let currentAssetData = null;
+    let allScreenerRows = [];
+    let screenerSortCol = 'score';
+    let screenerSortAsc = false;
+
+    // Tab Navigation Switcher
+    function switchTab(targetTab) {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('onclick').includes(targetTab));
+      });
+
+      const mobIdMap = {
+        'terminal-analyst': 'mob-nav-terminal',
+        'ai-thesis-memo': 'mob-nav-thesis',
+        'asset-screener': 'mob-nav-screener',
+        'local-core-engine': 'mob-nav-engine'
+      };
+      document.querySelectorAll('.mobile-nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.id === mobIdMap[targetTab]);
+      });
+
+      document.querySelectorAll('.page-view').forEach(view => {
+        view.classList.toggle('active-view', view.id === `view-${targetTab}`);
+      });
+
+      // Lazy-load sub-screen data when tab is activated
+      if (targetTab === 'asset-screener') {
+        loadScreenerData();
+      } else if (targetTab === 'local-core-engine') {
+        fetchTelemetry();
+        fetchMobileInfo();
+      } else if (targetTab === 'ai-thesis-memo') {
+        populateMemoView();
+      }
+
+      // Responsive Chart Auto-Resize on Tab Switch
+      setTimeout(() => {
+        if (window.Plotly) {
+          const cc = document.getElementById('candlestick-chart');
+          if (cc && cc.data) Plotly.Plots.resize(cc);
+          const mc = document.getElementById('mc-chart');
+          if (mc && mc.data) Plotly.Plots.resize(mc);
+        }
+      }, 50);
+    }
+
+    // Mobile Connect & QR Modal Controllers
+    let cachedMobileInfo = null;
+
+    async function fetchMobileInfo() {
+      try {
+        const resp = await fetch('/api/mobile-info');
+        const data = await resp.json();
+        if (data.success) {
+          cachedMobileInfo = data;
+          const urlElem = document.getElementById('mobile-url-text');
+          if (urlElem) urlElem.textContent = data.mobile_url;
+          const engUrlElem = document.getElementById('engine-mobile-url');
+          if (engUrlElem) engUrlElem.textContent = data.mobile_url;
+
+          if (data.qr_code) {
+            const qrImg = document.getElementById('qr-img');
+            if (qrImg) {
+              qrImg.src = data.qr_code;
+              qrImg.style.display = 'block';
+            }
+            const qrSpin = document.getElementById('qr-spinner');
+            if (qrSpin) qrSpin.style.display = 'none';
+
+            const engQr = document.getElementById('engine-qr-img');
+            if (engQr) {
+              engQr.src = data.qr_code;
+              engQr.style.display = 'block';
+            }
+            const engSpin = document.getElementById('engine-qr-loading');
+            if (engSpin) engSpin.style.display = 'none';
+          }
+        }
+      } catch (e) {
+        console.error('Mobile info error:', e);
+      }
+    }
+
+    function openMobileModal() {
+      document.getElementById('mobile-modal').classList.add('open');
+      if (!cachedMobileInfo) fetchMobileInfo();
+    }
+
+    function closeMobileModal(e) {
+      if (e && e.target && e.target.id !== 'mobile-modal') return;
+      document.getElementById('mobile-modal').classList.remove('open');
+    }
+
+    function copyMobileUrl() {
+      const url = (cachedMobileInfo && cachedMobileInfo.mobile_url) || document.getElementById('mobile-url-text').textContent;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).then(() => {
+          alert('Copied Mobile URL:\n' + url + '\n\nOpen this link on your phone connected to the same Wi-Fi!');
+        });
+      } else {
+        prompt('Copy this link for your mobile phone:', url);
+      }
+    }
+
+    // Auto-Resize Plotly Charts on Screen Orientation Change or Window Resize
+    window.addEventListener('resize', () => {
+      if (window.Plotly) {
+        const cc = document.getElementById('candlestick-chart');
+        if (cc && cc.data) Plotly.Plots.resize(cc);
+        const mc = document.getElementById('mc-chart');
+        if (mc && mc.data) Plotly.Plots.resize(mc);
+      }
+    });
+
+    // Quick Analyze Trigger
+    function quickAnalyze(sym) {
+      document.getElementById('query-input').value = sym;
+      switchTab('terminal-analyst');
+      fetchAnalysis(sym, document.getElementById('range-select').value);
+    }
+
+    function handleSearch(e) {
+      if (e) e.preventDefault();
+      const q = document.getElementById('query-input').value.trim();
+      const r = document.getElementById('range-select').value;
+      if (q) fetchAnalysis(q, r);
+    }
+
+    function reRunAnalysis() {
+      const q = (currentAssetData && currentAssetData.symbol) || document.getElementById('query-input').value;
+      fetchAnalysis(q, document.getElementById('range-select').value);
+    }
+
+    // Main Analysis Dispatcher
+    async function fetchAnalysis(query, range = '1y') {
+      const btn = document.getElementById('btn-analyze');
+      const btnText = document.getElementById('btn-text');
+      btnText.textContent = 'ANALYZING...';
+      btn.style.opacity = '0.7';
+
+      try {
+        const resp = await fetch(`/api/analyze?q=${encodeURIComponent(query)}&period=${range}`);
+        const data = await resp.json();
+
+        btnText.textContent = 'RUN ANALYSIS';
+        btn.style.opacity = '1';
+
+        if (!data.success) {
+          alert('Analysis Error: ' + (data.error || 'Failed to analyze asset.'));
+          return;
+        }
+
+        currentAssetData = data;
+        renderTerminal(data);
+        populateMemoView();
+      } catch (err) {
+        console.error('Fetch error:', err);
+        btnText.textContent = 'RUN ANALYSIS';
+        btn.style.opacity = '1';
+        alert('Network or server error executing local AI model.');
+      }
+    }
+
+    // Formatters
+    function getCurrencySymbol(cur) {
+      if (cur === 'INR') return '₹';
+      if (cur === 'USD') return '$';
+      if (cur === 'EUR') return '€';
+      if (cur === 'GBP') return '£';
+      return '';
+    }
+
+    function formatNum(val) {
+      if (typeof val !== 'number') val = parseFloat(val) || 0;
+      if (val >= 1000) return val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (val >= 1) return val.toFixed(2);
+      return val.toFixed(4);
+    }
+
+    // Render Terminal Analyst Screen
+    function renderTerminal(data) {
+      const cur = data.currency || 'USD';
+      const sym = getCurrencySymbol(cur);
+
+      // Scorecard Left
+      document.getElementById('asset-name').textContent = data.asset_name;
+      document.getElementById('asset-symbol').textContent = data.symbol;
+      document.getElementById('asset-exchange').textContent = data.meta.exchange || 'MARKET';
+      document.getElementById('hero-price').textContent = `${sym}${formatNum(data.current_price)}`;
+      document.getElementById('currency-badge').textContent = cur;
+
+      // Scorecard Right KPI Tiles
+      const scoreSignal = document.getElementById('score-signal-badge');
+      scoreSignal.textContent = data.technical_rating;
+      scoreSignal.className = `badge-signal ${getSignalClass(data.technical_rating)}`;
+
+      document.getElementById('score-val').innerHTML = `${data.technical_score > 0 ? '+' : ''}${data.technical_score} <span style="font-size:11px; color:#64748b;">/ 100</span>`;
+      document.getElementById('score-bar').style.width = `${Math.min(Math.abs(data.technical_score), 100)}%`;
+      document.getElementById('score-bar').style.background = data.technical_score >= 0 ? '#f59e0b' : '#f43f5e';
+
+      document.getElementById('win-prob-val').textContent = `${data.ml_forecast.win_probability}%`;
+      document.getElementById('max-gain-val').textContent = data.trade_setup.max_gain_potential;
+      document.getElementById('max-gain-target').textContent = `TARGET: ${sym}${formatNum(data.trade_setup.max_profitable_target)}`;
+
+      // Day-Wise 5-Day Strip
+      const strip = document.getElementById('daywise-strip');
+      strip.innerHTML = '';
+      (data.ml_forecast.day_wise || []).forEach(d => {
+        const isUp = d.prob_up >= 50;
+        const box = document.createElement('div');
+        box.className = `day-box ${isUp ? 'bullish' : 'bearish'}`;
+        const highPctStr = (d.high_potential_pct >= 0 ? '+' : '') + d.high_potential_pct + '%';
+        box.innerHTML = `
+          <div class="flex justify-between items-center" style="font-size:10px; font-weight:700; color:#64748b;">
+            <span>DAY ${d.day} (T+${d.day})</span>
+            <span style="color:${isUp ? '#059669' : '#e11d48'}; font-family:monospace; font-weight:800;">${d.return_pct > 0 ? '+' : ''}${d.return_pct}%</span>
+          </div>
+          <div style="margin: 4px 0;">
+            <div class="font-mono" style="font-size:15px; font-weight:800; color:#0f172a;">${sym}${formatNum(d.target)}</div>
+            <div class="font-mono text-slate-text" style="font-size:10px; color:#475569;">PEAK: ${sym}${formatNum(d.high)} (${highPctStr})</div>
+          </div>
+          <div class="flex justify-between items-center font-mono" style="background:#f8fafc; border:1px solid #e2e8f0; padding:2px 5px; border-radius:3px; font-size:10px; color:#0284c7;">
+            <span>ML PROB</span>
+            <span style="font-weight:800;">${d.prob_up}%</span>
+          </div>
+        `;
+        strip.appendChild(box);
+      });
+
+      // Trade Setup Ladder
+      const trade = data.trade_setup;
+      const tradeDir = document.getElementById('trade-dir-badge');
+      tradeDir.textContent = trade.direction;
+      tradeDir.className = `badge-signal font-mono ${trade.direction.includes('BUY') || trade.direction.includes('LONG') ? 'strong-buy' : 'strong-sell'}`;
+
+      document.getElementById('trade-entry-val').textContent = `${sym}${trade.entry_range}`;
+      document.getElementById('trade-tp1-val').textContent = `${sym}${formatNum(trade.take_profit_1)}`;
+      document.getElementById('trade-tp1-pct').textContent = `${trade.take_profit_1_pct > 0 ? '+' : ''}${trade.take_profit_1_pct}%`;
+      document.getElementById('trade-tp2-val').textContent = `${sym}${formatNum(trade.take_profit_2)}`;
+      document.getElementById('trade-tp2-pct').textContent = `${trade.take_profit_2_pct > 0 ? '+' : ''}${trade.take_profit_2_pct}%`;
+      document.getElementById('trade-sl-val').textContent = `${sym}${formatNum(trade.stop_loss)}`;
+      document.getElementById('trade-sl-pct').textContent = `-${trade.stop_loss_pct}%`;
+      document.getElementById('trade-rr-val').textContent = trade.risk_reward_ratio;
+
+      // Telemetry readings
+      const ind = data.indicators;
+      document.getElementById('telemetry-rsi').textContent = ind.rsi;
+      document.getElementById('telemetry-macd').textContent = (ind.macd - ind.macd_signal).toFixed(3);
+      document.getElementById('telemetry-atr').textContent = `${sym}${formatNum(ind.atr)} (${ind.atr_pct}%)`;
+      document.getElementById('telemetry-vol').textContent = `${ind.vol_ratio}x avg`;
+
+      // Monte Carlo Prob
+      document.getElementById('mc-prob-badge').textContent = `${data.mc_forecast.prob_profit_5d}% 5-DAY PROFIT PROB`;
+
+      // Sentiment
+      const sent = data.sentiment;
+      const sentBadge = document.getElementById('sentiment-badge');
+      sentBadge.textContent = `${sent.overall_sentiment} (${sent.sentiment_score > 0 ? '+' : ''}${sent.sentiment_score})`;
+      document.getElementById('sent-bull-pct').textContent = `${sent.bullish_pct}% Bullish`;
+      document.getElementById('sent-neut-pct').textContent = `${sent.neutral_pct}% Neutral`;
+      document.getElementById('sent-bear-pct').textContent = `${sent.bearish_pct}% Bearish`;
+      document.getElementById('sent-bar-bull').style.width = `${sent.bullish_pct}%`;
+      document.getElementById('sent-bar-neut').style.width = `${sent.neutral_pct}%`;
+      document.getElementById('sent-bar-bear').style.width = `${sent.bearish_pct}%`;
+
+      const newsFeed = document.getElementById('news-feed');
+      newsFeed.innerHTML = '';
+      (sent.articles || []).forEach(a => {
+        const item = document.createElement('div');
+        item.style.cssText = 'padding:5px 8px; background:#161f30; border:1px solid #334155; border-radius:3px; display:flex; justify-content:space-between; align-items:flex-start; gap:6px; font-size:11px;';
+        const badgeColor = a.badge === 'BULLISH' ? '#10b981' : (a.badge === 'BEARISH' ? '#f43f5e' : '#94a3b8');
+        item.innerHTML = `
+          <a href="${a.link}" target="_blank" style="color:#e2e8f0; text-decoration:none; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${a.title}</a>
+          <span style="font-size:9px; font-weight:800; color:${badgeColor}; flex-shrink:0; border:1px solid ${badgeColor}; padding:1px 4px; border-radius:2px;">${a.badge}</span>
+        `;
+        newsFeed.appendChild(item);
+      });
+
+      // AI Thesis Preview in Terminal
+      const ai = data.ai_report;
+      document.getElementById('ai-thesis-summary').innerHTML = ai.executive_summary.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fff;">$1</strong>');
+
+      // Plotly Charts
+      if (window.Plotly && data.chart_json) {
+        try {
+          const chartObj = JSON.parse(data.chart_json);
+          Plotly.newPlot('candlestick-chart', chartObj.data, chartObj.layout, { responsive: true, displayModeBar: false });
+        } catch (e) {
+          console.error('Candlestick render error:', e);
+        }
+      }
+
+      if (window.Plotly && data.mc_chart_json) {
+        try {
+          const mcObj = JSON.parse(data.mc_chart_json);
+          Plotly.newPlot('mc-chart', mcObj.data, mcObj.layout, { responsive: true, displayModeBar: false });
+        } catch (e) {
+          console.error('Monte Carlo render error:', e);
+        }
+      }
+    }
+
+    function getSignalClass(sig) {
+      if (sig === 'STRONG BUY') return 'strong-buy';
+      if (sig === 'BUY') return 'buy';
+      if (sig === 'SELL') return 'sell';
+      if (sig === 'STRONG SELL') return 'strong-sell';
+      return 'neutral';
+    }
+
+    // Populate AI Thesis Memo View
+    function populateMemoView() {
+      if (!currentAssetData) return;
+      const ai = currentAssetData.ai_report;
+      document.getElementById('memo-full-summary').innerHTML = ai.executive_summary.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#f59e0b;">$1</strong>');
+
+      const bullList = document.getElementById('memo-bull-list');
+      bullList.innerHTML = '';
+      (ai.bull_case || []).forEach(b => {
+        const li = document.createElement('li');
+        li.textContent = b;
+        bullList.appendChild(li);
+      });
+
+      const bearList = document.getElementById('memo-bear-list');
+      bearList.innerHTML = '';
+      (ai.bear_case || []).forEach(br => {
+        const li = document.createElement('li');
+        li.textContent = br;
+        bearList.appendChild(li);
+      });
+
+      const dayNarr = document.getElementById('memo-daywise-narrative');
+      dayNarr.innerHTML = '';
+      (ai.daywise_narrative || []).forEach(line => {
+        const div = document.createElement('div');
+        div.style.padding = '4px 8px';
+        div.style.background = '#f8fafc';
+        div.style.border = '1px solid #e2e8f0';
+        div.style.borderRadius = '3px';
+        div.innerHTML = line.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#0f172a;">$1</strong>');
+        dayNarr.appendChild(div);
+      });
+    }
+
+    // Asset Screener Functions
+    async function loadScreenerData(category = 'all') {
+      try {
+        const resp = await fetch(`/api/screener?category=${category}`);
+        const data = await resp.json();
+        if (data.success) {
+          allScreenerRows = data.assets || [];
+          renderScreenerTable(allScreenerRows);
+        }
+      } catch (e) {
+        console.error('Screener fetch error:', e);
+      }
+    }
+
+    function renderScreenerTable(rows) {
+      const tbody = document.getElementById('screener-tbody');
+      tbody.innerHTML = '';
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:1.5rem; color:#64748b;">No assets match current criteria.</td></tr>';
+        return;
+      }
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        const curSym = getCurrencySymbol(r.currency);
+        const chgColor = r.change_pct >= 0 ? '#059669' : '#e11d48';
+        const chgSign = r.change_pct >= 0 ? '+' : '';
+
+        tr.innerHTML = `
+          <td>
+            <div style="font-weight:700; color:#0f172a;">${r.symbol}</div>
+            <div style="color:#64748b; font-size:11px;">${r.name}</div>
+          </td>
+          <td style="color:#475569; font-size:11px;">${r.sector}</td>
+          <td class="font-mono" style="font-weight:700; color:#0f172a;">${curSym}${formatNum(r.price)}</td>
+          <td class="font-mono" style="font-weight:700; color:${chgColor};">${chgSign}${r.change_pct}%</td>
+          <td><span class="badge-signal ${getSignalClass(r.signal)}">${r.signal}</span></td>
+          <td class="font-mono" style="font-weight:800; color:${r.score >= 0 ? '#d97706' : '#e11d48'};">${r.score > 0 ? '+' : ''}${r.score}</td>
+          <td class="font-mono" style="font-weight:700; color:#0284c7;">${r.win_prob}%</td>
+          <td class="font-mono" style="font-weight:700; color:#059669;">${r.max_gain}</td>
+          <td>
+            <button class="btn-action-sm" onclick="quickAnalyze('${r.symbol}')">ANALYZE</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filterScreener(cat, btn) {
+      document.querySelectorAll('.filter-tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadScreenerData(cat);
+    }
+
+    function handleScreenerSearch(term) {
+      const lower = term.toLowerCase().trim();
+      if (!lower) {
+        renderScreenerTable(allScreenerRows);
+        return;
+      }
+      const filtered = allScreenerRows.filter(r => 
+        r.symbol.toLowerCase().includes(lower) || 
+        r.name.toLowerCase().includes(lower) || 
+        r.sector.toLowerCase().includes(lower)
+      );
+      renderScreenerTable(filtered);
+    }
+
+    function sortScreener(col) {
+      if (screenerSortCol === col) {
+        screenerSortAsc = !screenerSortAsc;
+      } else {
+        screenerSortCol = col;
+        screenerSortAsc = false;
+      }
+      allScreenerRows.sort((a, b) => {
+        let vA = a[col];
+        let vB = b[col];
+        if (typeof vA === 'string') {
+          return screenerSortAsc ? vA.localeCompare(vB) : vB.localeCompare(vA);
+        }
+        return screenerSortAsc ? vA - vB : vB - vA;
+      });
+      renderScreenerTable(allScreenerRows);
+    }
+
+    function refreshScreener() {
+      loadScreenerData('all');
+    }
+
+    // Local Core Engine Telemetry
+    async function fetchTelemetry() {
+      try {
+        const resp = await fetch('/api/system/status');
+        const data = await resp.json();
+        if (data.success) {
+          const t = data.telemetry;
+          document.getElementById('head-cpu').textContent = `${t.cpu_pct}%`;
+          document.getElementById('head-ram').textContent = `${t.mem_used_gb} GB`;
+          
+          document.getElementById('sys-cpu').textContent = `${t.cpu_pct}%`;
+          document.getElementById('sys-ram').textContent = `${t.mem_used_gb} / ${t.mem_total_gb} GB`;
+          document.getElementById('sys-ram-pct').textContent = `${t.mem_pct}% Allocated`;
+          document.getElementById('sys-disk').textContent = `${t.disk_free_gb} GB FREE`;
+          document.getElementById('sys-gpu').textContent = t.gpu_label;
+
+          const tbody = document.getElementById('models-tbody');
+          tbody.innerHTML = '';
+          (t.models || []).forEach(m => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td style="font-weight:700; color:#fff;">${m.name}</td>
+              <td style="color:#cbd5e1; font-size:11px;">${m.type}</td>
+              <td><span class="badge-signal strong-buy font-mono">${m.status}</span></td>
+              <td class="font-mono" style="color:#fbbf24;">${m.latency}</td>
+              <td class="font-mono text-slate-text">${m.memory}</td>
+              <td class="font-mono" style="color:#38bdf8;">${m.device}</td>
+            `;
+            tbody.appendChild(tr);
+          });
+        }
+      } catch (e) {
+        console.error('Telemetry fetch error:', e);
+      }
+    }
+
+    async function purgeCache() {
+      try {
+        const resp = await fetch('/api/cache/clear', { method: 'POST' });
+        const data = await resp.json();
+        alert(data.message || 'Cache purged.');
+        loadScreenerData('all');
+      } catch (e) {
+        alert('Failed to clear cache.');
+      }
+    }
+
+    function toggleIndicators(type) {
+      alert(`Bollinger Bands & Standard Deviation envelope are already integrated into the interactive chart.`);
+    }
+
+    function exportChartPng() {
+      if (window.Plotly && document.getElementById('candlestick-chart')) {
+        Plotly.downloadImage('candlestick-chart', {
+          format: 'png',
+          width: 1200,
+          height: 600,
+          filename: `${(currentAssetData && currentAssetData.symbol) || 'chart'}_quantcore`
+        });
+      }
+    }
+
+    function compareWith(sym) {
+      quickAnalyze(sym);
+    }
+
+    // Keyboard Shortcut (Cmd+K / Ctrl+K focus search)
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        document.getElementById('query-input').focus();
+        document.getElementById('query-input').select();
+      }
+    });
+
+    // Auto-refresh telemetry every 5 seconds
+    setInterval(() => {
+      if (document.getElementById('view-local-core-engine').classList.contains('active-view')) {
+        fetchTelemetry();
+      }
+    }, 5000);
+
+    // Initial Load
+    window.addEventListener('DOMContentLoaded', () => {
+      fetchAnalysis('NVDA', '1y');
+      fetchTelemetry();
+      fetchMobileInfo();
+    });
+  </script>
+</body>
+</html>

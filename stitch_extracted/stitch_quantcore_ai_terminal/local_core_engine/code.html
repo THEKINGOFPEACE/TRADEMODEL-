@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "on-secondary-container": "#00374d",
+          "on-tertiary-container": "#004e34",
+          "on-primary": "#2a1700",
+          "primary-fixed-dim": "#ffb95f",
+          "surface-container-lowest": "#ffffff",
+          "on-surface-variant": "#64748b",
+          "surface-bright": "#f8fafc",
+          "on-surface": "#0f172a",
+          "primary-container": "#f59e0b",
+          "secondary-container": "#38bdf8",
+          "surface": "#ffffff",
+          "surface-dim": "#f1f5f9",
+          "surface-container-highest": "#e2e8f0",
+          "secondary": "#0284c7",
+          "surface-container": "#f8fafc",
+          "outline-variant": "#e2e8f0",
+          "background": "#f8fafc",
+          "primary": "#d97706",
+          "on-background": "#0f172a",
+          "surface-container-high": "#ffffff",
+          "error": "#ef4444",
+          "tertiary": "#10b981",
+          "surface-variant": "#f1f5f9",
+          "on-primary-container": "#1c1000",
+          "tertiary-container": "#10b981",
+          "outline": "#cbd5e1",
+          "surface-container-low": "#ffffff"
+        },
+        borderRadius: {
+          DEFAULT: "0.125rem",
+          lg: "0.25rem",
+          xl: "0.5rem",
+          full: "0.75rem"
+        },
+        spacing: {
+          margin: "0.75rem",
+          "space-lg": "0.75rem",
+          "space-xs": "0.125rem",
+          "space-sm": "0.25rem",
+          "space-md": "0.5rem",
+          "space-xl": "1rem",
+          gutter: "0.375rem"
+        },
+        fontFamily: {
+          sans: ["IBM Plex Sans", "sans-serif"],
+          mono: ["JetBrains Mono", "monospace"],
+          "body-md": ["IBM Plex Sans", "sans-serif"],
+          "headline-md": ["IBM Plex Sans", "sans-serif"],
+          "headline-sm": ["IBM Plex Sans", "sans-serif"],
+          "body-sm": ["IBM Plex Sans", "sans-serif"],
+          "headline-lg": ["IBM Plex Sans", "sans-serif"],
+          "data-mono-sm": ["JetBrains Mono", "monospace"],
+          "data-mono-md": ["JetBrains Mono", "monospace"],
+          "data-mono-lg": ["JetBrains Mono", "monospace"],
+          "label-md": ["IBM Plex Sans", "sans-serif"],
+          "label-sm": ["IBM Plex Sans", "sans-serif"]
+        },
+        fontSize: {
+          "headline-lg": ["22px", { lineHeight: "28px", letterSpacing: "-0.01em", fontWeight: "700" }],
+          "data-mono-sm": ["11px", { lineHeight: "14px", fontWeight: "400" }],
+          "headline-sm": ["14px", { lineHeight: "18px", letterSpacing: "0.01em", fontWeight: "600" }],
+          "data-mono-lg": ["18px", { lineHeight: "22px", letterSpacing: "-0.01em", fontWeight: "700" }],
+          "data-mono-md": ["13px", { lineHeight: "16px", fontWeight: "500" }],
+          "body-md": ["13px", { lineHeight: "18px", fontWeight: "400" }],
+          "body-sm": ["12px", { lineHeight: "16px", fontWeight: "400" }],
+          "label-md": ["11px", { lineHeight: "14px", letterSpacing: "0.06em", fontWeight: "600" }],
+          "label-sm": ["10px", { lineHeight: "12px", letterSpacing: "0.08em", fontWeight: "700" }],
+          "headline-md": ["16px", { lineHeight: "22px", letterSpacing: "-0.01em", fontWeight: "600" }]
+        }
+      }
+    }
+  };
+</script></head><body class="bg-[#F8FAFC] text-slate-800 font-sans text-body-sm select-none antialiased min-h-screen"><header class="fixed top-0 left-0 right-0 h-[52px] bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm z-50 px-margin flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md shrink-0"><img alt="QUANTCORE AI Logo" class="h-7 w-7 object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrCGUqH79k59jatTG2_MkmenOaNouBIyx91qHE7DW5--rdQIg_IHZYVqlyo4vf1dLhKf7wjB8W1p_kWo8p3SKG1MZcqWHxGK2sWRukZ0Z9T9s6dRDgK5GNqnf_KGM_8olnrbZw6MUMWiUo7ktzXvc3uPSrCaP0bYMUVsMjnbsknk164AFnAAubMl4aPVARhbYCRjVxHEx3_iXrrp4FU9suSQe3dQfqj6ID_cvmPGpx-hDQ"/><span class="font-headline-sm text-headline-sm tracking-wider uppercase text-amber-600 font-bold">QUANTCORE AI</span><div class="bg-emerald-50 border border-emerald-500/30 px-space-md py-space-xs rounded flex items-center gap-space-xs"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span class="font-data-mono-sm text-data-mono-sm uppercase tracking-widest text-emerald-700 font-mono font-bold">LOCAL CORE • 0ms LATENCY</span></div></div><nav class="flex items-center h-full gap-space-xs"><a class="h-[52px] px-space-md flex items-center font-label-md text-label-md uppercase tracking-wider text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors" data-path="terminal-analyst" href="#">TERMINAL ANALYST</a><a class="h-[52px] px-space-md flex items-center font-label-md text-label-md uppercase tracking-wider text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors" data-path="ai-thesis-memo" href="#">AI THESIS MEMO</a><a class="h-[52px] px-space-md flex items-center font-label-md text-label-md uppercase tracking-wider text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors" data-path="asset-screener" href="#">ASSET SCREENER</a><a aria-current="page" class="h-[52px] px-space-md flex items-center uppercase tracking-wider transition-colors text-amber-600 bg-amber-50/70 border-b-2 border-amber-500 font-bold" data-path="local-core-engine" href="#">LOCAL CORE ENGINE</a></nav><div class="hidden xl:flex items-center gap-space-xs overflow-x-hidden shrink font-mono"><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded bg-white border border-slate-200 shadow-xs font-data-mono-sm text-data-mono-sm"><span class="text-slate-800 font-bold">BTC</span><span class="text-slate-500">$94,230</span><span class="text-emerald-600 font-bold">+2.8%</span></div><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded bg-white border border-slate-200 shadow-xs font-data-mono-sm text-data-mono-sm"><span class="text-slate-800 font-bold">ETH</span><span class="text-slate-500">$3,420</span><span class="text-emerald-600 font-bold">+1.4%</span></div><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded bg-white border border-slate-200 shadow-xs font-data-mono-sm text-data-mono-sm"><span class="text-slate-800 font-bold">SOL</span><span class="text-slate-500">$192.4</span><span class="text-emerald-600 font-bold">+5.6%</span></div><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded bg-amber-50 border border-amber-400 font-data-mono-sm text-data-mono-sm"><span class="text-amber-700 font-bold">NVDA</span><span class="text-slate-900 font-semibold">$142.85</span><span class="text-emerald-600 font-bold">+4.35%</span></div><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded bg-white border border-slate-200 shadow-xs font-data-mono-sm text-data-mono-sm"><span class="text-slate-800 font-bold">AAPL</span><span class="text-slate-500">$224.30</span><span class="text-rose-500 font-semibold">-0.4%</span></div><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded bg-white border border-slate-200 shadow-xs font-data-mono-sm text-data-mono-sm"><span class="text-slate-800 font-bold">TSLA</span><span class="text-slate-500">$248.10</span><span class="text-emerald-600 font-bold">+3.1%</span></div><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded bg-white border border-slate-200 shadow-xs font-data-mono-sm text-data-mono-sm"><span class="text-slate-800 font-bold">GOLD</span><span class="text-slate-500">$2,735</span><span class="text-sky-600 font-semibold">+0.2%</span></div><div class="flex items-center gap-space-xs px-space-sm py-space-xs rounded bg-white border border-slate-200 shadow-xs font-data-mono-sm text-data-mono-sm"><span class="text-slate-800 font-bold">SPY</span><span class="text-slate-500">$586.20</span><span class="text-emerald-600 font-bold">+0.8%</span></div></div><div class="flex items-center gap-space-sm shrink-0 font-mono"><div class="bg-white border border-slate-200 px-space-sm py-space-xs rounded flex items-center gap-space-xs font-data-mono-sm text-data-mono-sm shadow-xs"><span class="text-slate-500">GPU:</span><span class="text-amber-600 font-bold">RTX 4090 98% VRAM</span></div><div class="bg-sky-50 border border-sky-300 px-space-sm py-space-xs rounded flex items-center gap-space-xs font-data-mono-sm text-data-mono-sm"><span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span><span class="text-sky-700 tracking-wider uppercase font-semibold">AIR-GAPPED OFFLINE</span></div><div class="w-8 h-8 rounded-full bg-amber-500 flex items-center justify-center shrink-0 text-slate-950 font-bold shadow-xs"><span class="material-symbols-outlined text-[18px]">person</span></div></div></header><main class="w-full pt-[52px] bg-[#F8FAFC] min-h-screen p-margin"><div class="flex flex-col w-full max-w-[1720px] mx-auto py-space-xs">
+<!-- HARDWARE & ZERO-LATENCY TELEMETRY HEADER (HIGH-CONTRAST CARDS) -->
+<section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md mb-space-md">
+<!-- Card 1 -->
+<div class="relative bg-white p-space-md rounded-lg border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow">
+<div class="absolute top-0 left-0 right-0 h-[3px] bg-emerald-500"></div>
+<div class="flex items-center justify-between gap-space-xs mb-space-sm">
+<span class="font-label-md text-label-md uppercase tracking-wider text-slate-500 flex items-center gap-space-xs font-bold">
+<span class="material-symbols-outlined text-[16px] text-emerald-600">dns</span>
+          EXECUTION MODE
+        </span>
+<span class="bg-emerald-50 text-emerald-700 border border-emerald-300 px-space-xs py-[2px] rounded font-mono font-data-mono-sm text-data-mono-sm tracking-widest font-bold">
+          SECURE
+        </span>
+</div>
+<div>
+<div class="font-headline-md text-headline-md text-slate-900 font-bold tracking-tight">100% LOCAL DISK</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-500 flex items-center gap-space-xs mt-space-xs">
+<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+          Air-gapped • Zero CDN Calls
+        </div>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="relative bg-white p-space-md rounded-lg border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow">
+<div class="absolute top-0 left-0 right-0 h-[3px] bg-sky-500"></div>
+<div class="flex items-center justify-between gap-space-xs mb-space-sm">
+<span class="font-label-md text-label-md uppercase tracking-wider text-slate-500 flex items-center gap-space-xs font-bold">
+<span class="material-symbols-outlined text-[16px] text-sky-600">speed</span>
+          INFERENCE LATENCY
+        </span>
+<span class="bg-sky-50 text-sky-700 border border-sky-300 px-space-xs py-[2px] rounded font-mono font-data-mono-sm text-data-mono-sm tracking-widest font-bold">
+          ULTRA-LOW
+        </span>
+</div>
+<div>
+<div class="font-headline-md text-headline-md text-slate-900 font-bold tracking-tight flex items-baseline gap-space-xs font-mono">
+          14ms
+          <span class="font-data-mono-sm text-data-mono-sm text-sky-600 font-semibold">P99: 17.2ms</span>
+</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-500 flex items-center gap-space-xs mt-space-xs">
+<span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>
+          Local RTX 4090 • TensorRT-LLM
+        </div>
+</div>
+</div>
+<!-- Card 3 -->
+<div class="relative bg-white p-space-md rounded-lg border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow">
+<div class="absolute top-0 left-0 right-0 h-[3px] bg-amber-500"></div>
+<div class="flex items-center justify-between gap-space-xs mb-space-sm">
+<span class="font-label-md text-label-md uppercase tracking-wider text-slate-500 flex items-center gap-space-xs font-bold">
+<span class="material-symbols-outlined text-[16px] text-amber-600">schema</span>
+          MONTE CARLO ENGINE
+        </span>
+<span class="bg-amber-50 text-amber-700 border border-amber-300 px-space-xs py-[2px] rounded font-mono font-data-mono-sm text-data-mono-sm tracking-widest font-bold">
+          READY
+        </span>
+</div>
+<div>
+<div class="font-headline-md text-headline-md text-slate-900 font-bold tracking-tight font-mono">1,000 PATHS</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-500 flex items-center gap-space-xs mt-space-xs">
+<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+          CUDA Parallel Acceleration
+        </div>
+</div>
+</div>
+<!-- Card 4 -->
+<div class="relative bg-white p-space-md rounded-lg border border-slate-200/90 shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow">
+<div class="absolute top-0 left-0 right-0 h-[3px] bg-indigo-500"></div>
+<div class="flex items-center justify-between gap-space-xs mb-space-sm">
+<span class="font-label-md text-label-md uppercase tracking-wider text-slate-500 flex items-center gap-space-xs font-bold">
+<span class="material-symbols-outlined text-[16px] text-indigo-600">memory</span>
+          LOCAL ASSET CACHE
+        </span>
+<span class="bg-indigo-50 text-indigo-700 border border-indigo-300 px-space-xs py-[2px] rounded font-mono font-data-mono-sm text-data-mono-sm tracking-widest font-bold">
+          HOT CACHE
+        </span>
+</div>
+<div>
+<div class="font-headline-md text-headline-md text-slate-900 font-bold tracking-tight truncate">PLOTLY &amp; WEIGHTS LOADED</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-500 flex items-center gap-space-xs mt-space-xs">
+<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+          4.8 GB In-Memory VRAM
+        </div>
+</div>
+</div>
+</section>
+<!-- MAIN OPERATIONAL GRID (HIGH-CONTRAST DARK FEATURE MODULES ON LIGHT CANVAS) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
+<!-- LEFT COLUMN: SIMULATION & INDICATOR PARAMETERS (DARK MODULE) -->
+<div class="lg:col-span-7 flex flex-col bg-[#0F172A] p-space-lg rounded-xl border border-[#334155] shadow-xl relative text-slate-100 overflow-hidden">
+<div class="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#F59E0B] via-[#38BDF8] to-emerald-400"></div>
+<!-- Header & Action -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm mb-space-lg pb-space-sm border-b border-[#1E293B]">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[#F59E0B] text-[20px]">tune</span>
+<span class="font-headline-sm text-headline-sm uppercase text-slate-100 tracking-wide font-bold">QUANTITATIVE ENGINE TUNING PARAMETERS</span>
+</div>
+<button class="px-space-md py-space-xs bg-[#1E293B] text-slate-300 hover:text-white hover:bg-[#334155] border border-[#334155] font-label-sm text-label-sm uppercase rounded transition-colors flex items-center gap-space-xs font-mono font-semibold" id="btnResetDefaults">
+<span class="material-symbols-outlined text-[13px]">refresh</span>
+          RESET DEFAULTS
+        </button>
+</div>
+<!-- Control Sliders & Inputs -->
+<div class="space-y-space-md flex-1">
+<!-- EMA-9 -->
+<div class="bg-[#0B0F17] p-space-md rounded-lg border border-[#1E293B]">
+<div class="flex justify-between items-center mb-space-xs">
+<span class="font-label-md text-label-md uppercase text-[#38BDF8] flex items-center gap-space-xs font-semibold">
+<span class="h-2 w-2 rounded-full bg-[#38BDF8]"></span>
+              Moving Average Fast Period (EMA-9)
+            </span>
+<span class="font-mono font-data-mono-md text-data-mono-md text-[#38BDF8] font-bold" id="labelEma9">9</span>
+</div>
+<input class="w-full accent-[#38BDF8] h-1.5 bg-[#1E293B] rounded-lg cursor-pointer" id="inputEma9" max="25" min="3" type="range" value="9"/>
+<div class="flex justify-between text-slate-400 font-mono font-data-mono-sm text-data-mono-sm mt-space-xs">
+<span>3 (High Frequency)</span>
+<span>25 (Buffered)</span>
+</div>
+</div>
+<!-- EMA-21 -->
+<div class="bg-[#0B0F17] p-space-md rounded-lg border border-[#1E293B]">
+<div class="flex justify-between items-center mb-space-xs">
+<span class="font-label-md text-label-md uppercase text-[#F59E0B] flex items-center gap-space-xs font-semibold">
+<span class="h-2 w-2 rounded-full bg-[#F59E0B]"></span>
+              Moving Average Medium Period (EMA-21)
+            </span>
+<span class="font-mono font-data-mono-md text-data-mono-md text-[#F59E0B] font-bold" id="labelEma21">21</span>
+</div>
+<input class="w-full accent-[#F59E0B] h-1.5 bg-[#1E293B] rounded-lg cursor-pointer" id="inputEma21" max="60" min="10" type="range" value="21"/>
+<div class="flex justify-between text-slate-400 font-mono font-data-mono-sm text-data-mono-sm mt-space-xs">
+<span>10 (Adaptive Swing)</span>
+<span>60 (Trend Confirmation)</span>
+</div>
+</div>
+<!-- SMA-50 -->
+<div class="bg-[#0B0F17] p-space-md rounded-lg border border-[#1E293B]">
+<div class="flex justify-between items-center mb-space-xs">
+<span class="font-label-md text-label-md uppercase text-[#38BDF8] flex items-center gap-space-xs font-semibold">
+<span class="h-2 w-2 rounded-full bg-[#38BDF8]"></span>
+              Moving Average Long Baseline (SMA-50)
+            </span>
+<span class="font-mono font-data-mono-md text-data-mono-md text-[#38BDF8] font-bold" id="labelSma50">50</span>
+</div>
+<input class="w-full accent-[#38BDF8] h-1.5 bg-[#1E293B] rounded-lg cursor-pointer" id="inputSma50" max="200" min="30" type="range" value="50"/>
+<div class="flex justify-between text-slate-400 font-mono font-data-mono-sm text-data-mono-sm mt-space-xs">
+<span>30 (Macro Mid)</span>
+<span>200 (Institutional Floor)</span>
+</div>
+</div>
+<!-- ATR & Risk Preview -->
+<div class="bg-[#0B0F17] p-space-md rounded-lg border border-[#1E293B] grid grid-cols-1 sm:grid-cols-3 gap-space-md items-center">
+<div class="sm:col-span-2">
+<div class="flex justify-between items-center mb-space-xs">
+<span class="font-label-md text-label-md uppercase text-slate-200 font-semibold">ATR Invalidation Multiplier</span>
+<span class="font-mono font-data-mono-md text-data-mono-md text-[#F59E0B] font-bold" id="labelAtr">1.8x ATR</span>
+</div>
+<input class="w-full accent-[#F59E0B] h-1.5 bg-[#1E293B] rounded-lg cursor-pointer" id="inputAtr" max="4.0" min="0.8" step="0.1" type="range" value="1.8"/>
+<div class="flex justify-between text-slate-400 font-mono font-data-mono-sm text-data-mono-sm mt-space-xs">
+<span>0.8x Tight Bracket</span>
+<span>4.0x Loose Drift</span>
+</div>
+</div>
+<div class="bg-[#1E293B] p-space-sm rounded-md flex flex-col justify-center border-l-4 border-rose-500 font-mono">
+<span class="font-sans font-label-sm text-label-sm uppercase text-slate-400">Crimson Risk Level</span>
+<span class="font-data-mono-lg text-data-mono-lg text-rose-400 font-bold tracking-tight" id="atrRiskDisplay">$136.20</span>
+<span class="font-data-mono-sm text-data-mono-sm text-slate-400">Stop: -2.35% ATR-Bound</span>
+</div>
+</div>
+<!-- Monte Carlo Iterations & Min RR Filter -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+<div class="bg-[#0B0F17] p-space-md rounded-lg border border-[#1E293B]">
+<div class="flex justify-between items-center mb-space-xs">
+<span class="font-label-md text-label-md uppercase text-slate-200 font-semibold">Simulation Iterations</span>
+<span class="font-mono font-data-mono-md text-data-mono-md text-[#F59E0B] font-bold" id="labelMonteCarlo">1,000 Paths</span>
+</div>
+<input class="w-full accent-[#F59E0B] h-1.5 bg-[#1E293B] rounded-lg cursor-pointer" id="inputMonteCarlo" max="5000" min="500" step="100" type="range" value="1000"/>
+<div class="flex justify-between text-slate-400 font-mono font-data-mono-sm text-data-mono-sm mt-space-xs">
+<span>500 Paths</span>
+<span>5,000 (CUDA Heavy)</span>
+</div>
+</div>
+<div class="bg-[#0B0F17] p-space-md rounded-lg border border-[#1E293B] flex flex-col justify-between">
+<label class="font-label-md text-label-md uppercase text-slate-200 mb-space-xs block font-semibold">Minimum Risk/Reward Filter</label>
+<div class="relative flex items-center">
+<span class="absolute left-space-md font-mono font-data-mono-sm text-data-mono-sm text-slate-400 pointer-events-none">TARGET RATIO</span>
+<input class="w-full bg-[#1E293B] border border-[#334155] text-right pr-space-md py-space-sm rounded font-mono font-data-mono-md text-data-mono-md text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#F59E0B]" id="inputRrRatio" type="text" value="1 : 2.50"/>
+</div>
+<div class="text-right text-slate-400 font-mono font-data-mono-sm text-data-mono-sm mt-space-xs">Strict gate for auto-thesis memo</div>
+</div>
+</div>
+</div>
+<!-- Action Vectors -->
+<div class="mt-space-lg pt-space-md border-t border-[#1E293B] flex flex-wrap gap-space-sm justify-end items-center">
+<button class="px-space-md py-space-sm bg-[#1E293B] text-[#38BDF8] border border-[#38BDF8]/50 hover:bg-[#334155] hover:text-white rounded-md font-label-md text-label-md uppercase tracking-wider transition-colors flex items-center gap-space-xs font-mono font-bold" id="btnBenchmark">
+<span class="material-symbols-outlined text-[16px]">terminal</span>
+          RUN SYSTEM BENCHMARK
+        </button>
+<button class="px-space-xl py-space-sm bg-[#F59E0B] text-[#0F172A] hover:bg-amber-400 rounded-md font-label-md text-label-md uppercase tracking-wider font-bold transition-all shadow-md flex items-center gap-space-xs" id="btnApply">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+          APPLY ENGINE CONFIG
+        </button>
+</div>
+</div>
+<!-- RIGHT COLUMN: DATA SOURCE & TICKER NORMALIZER LOG (DARK MODULE) -->
+<div class="lg:col-span-5 flex flex-col gap-space-md">
+<!-- Connectors Module -->
+<div class="bg-[#0F172A] p-space-lg rounded-xl border border-[#334155] shadow-xl relative text-slate-100 overflow-hidden">
+<div class="absolute top-0 left-0 right-0 h-[3px] bg-[#38BDF8]"></div>
+<div class="flex items-center justify-between mb-space-md pb-space-sm border-b border-[#1E293B]">
+<div class="flex items-center gap-space-xs">
+<span class="h-2 w-2 rounded-full bg-[#10B981] animate-pulse"></span>
+<span class="font-headline-sm text-headline-sm uppercase text-slate-100 tracking-wide font-bold">AIR-GAPPED CONNECTORS</span>
+</div>
+<span class="font-mono font-data-mono-sm text-data-mono-sm text-[#38BDF8] bg-[#1E293B] border border-[#334155] px-space-xs py-[2px] rounded font-bold">LOCAL IPC</span>
+</div>
+<div class="space-y-space-xs">
+<!-- Connector Item 1 -->
+<div class="bg-[#0B0F17] p-space-sm rounded-lg border border-[#1E293B] flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-[16px] text-[#10B981]">candlestick_chart</span>
+<div class="truncate">
+<div class="font-label-md text-label-md text-slate-200 font-semibold">Groww India Parser</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-400 truncate">ONLINE (Local Session Cookie Valid)</div>
+</div>
+</div>
+<span class="px-space-xs py-[2px] bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 font-mono font-data-mono-sm text-data-mono-sm font-bold rounded">200 OK</span>
+</div>
+<!-- Connector Item 2 -->
+<div class="bg-[#0B0F17] p-space-sm rounded-lg border border-[#1E293B] flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-[16px] text-[#38BDF8]">sensors</span>
+<div class="truncate">
+<div class="font-label-md text-label-md text-slate-200 font-semibold">TradingView Webhook</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-400 truncate">LISTENING ON 127.0.0.1:8080</div>
+</div>
+</div>
+<span class="px-space-xs py-[2px] bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/40 font-mono font-data-mono-sm text-data-mono-sm font-bold rounded">BOUND</span>
+</div>
+<!-- Connector Item 3 -->
+<div class="bg-[#0B0F17] p-space-sm rounded-lg border border-[#1E293B] flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-[16px] text-[#10B981]">sync_alt</span>
+<div class="truncate">
+<div class="font-label-md text-label-md text-slate-200 font-semibold">Binance WebSocket Feed</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-400 truncate">CONNECTED • 2ms PING</div>
+</div>
+</div>
+<span class="px-space-xs py-[2px] bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 font-mono font-data-mono-sm text-data-mono-sm font-bold rounded">0.0% LOSS</span>
+</div>
+<!-- Connector Item 4 -->
+<div class="bg-[#0B0F17] p-space-sm rounded-lg border border-[#1E293B] flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-[16px] text-[#F59E0B]">folder_zip</span>
+<div class="truncate">
+<div class="font-label-md text-label-md text-slate-200 font-semibold">Yahoo Finance Offline Cache</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-400 truncate">SYNCED (14:30:00 UTC)</div>
+</div>
+</div>
+<span class="px-space-xs py-[2px] bg-[#1E293B] text-slate-400 border border-[#334155] font-mono font-data-mono-sm text-data-mono-sm rounded">COLD</span>
+</div>
+</div>
+</div>
+<!-- Live Normalizer Sandbox & Diagnostics -->
+<div class="bg-[#0F172A] p-space-lg rounded-xl border border-[#334155] shadow-xl flex flex-col flex-1 relative text-slate-100 overflow-hidden">
+<div class="absolute top-0 left-0 right-0 h-[3px] bg-[#F59E0B]"></div>
+<div class="flex items-center justify-between mb-space-md pb-space-sm border-b border-[#1E293B]">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-[#F59E0B] text-[18px]">find_replace</span>
+<span class="font-headline-sm text-headline-sm uppercase text-slate-100 tracking-wide font-bold">TICKER NORMALIZER SANDBOX</span>
+</div>
+<span class="font-mono font-data-mono-sm text-data-mono-sm text-[#38BDF8]">REGEX + NLP MAPPER</span>
+</div>
+<!-- Normalizer Input -->
+<div class="space-y-space-sm mb-space-md">
+<div class="relative">
+<span class="font-label-sm text-label-sm uppercase text-slate-400 mb-space-xs block font-mono">Universal URL / Scrape String</span>
+<div class="flex gap-space-xs">
+<input class="w-full bg-[#0B0F17] font-mono font-data-mono-sm text-data-mono-sm text-slate-100 px-space-md py-space-sm rounded-lg border border-[#1E293B] focus:outline-none focus:border-[#38BDF8] focus:ring-1 focus:ring-[#38BDF8]" id="inputNormalizer" type="text" value="https://groww.in/stocks/jagran-prakashan-ltd"/>
+<button class="bg-[#38BDF8]/20 border border-[#38BDF8]/50 text-[#38BDF8] hover:bg-[#38BDF8] hover:text-[#0B0F17] px-space-md py-space-sm rounded-lg font-label-sm text-label-sm uppercase font-bold shrink-0 transition-colors font-mono" id="btnParse">
+                RESOLVE
+              </button>
+</div>
+</div>
+<!-- Normalizer Result Output Pill -->
+<div class="bg-[#0B0F17] p-space-sm rounded-lg border border-[#1E293B] flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-xs min-w-0">
+<span class="px-space-xs py-[2px] bg-[#F59E0B] text-[#0F172A] font-mono font-data-mono-md text-data-mono-md font-bold rounded">
+                JAGRAN.NS
+              </span>
+<span class="material-symbols-outlined text-[14px] text-slate-400">arrow_forward</span>
+<span class="font-body-sm text-body-sm text-slate-200 truncate">
+                Jagran Prakashan Ltd (NSE)
+              </span>
+</div>
+<span class="text-[#38BDF8] font-mono font-data-mono-sm text-data-mono-sm uppercase tracking-wider shrink-0 font-bold">
+              [AUTO-NORMALIZED]
+            </span>
+</div>
+</div>
+<!-- Diagnostic Log Stream Terminal -->
+<div class="flex flex-col flex-1 bg-[#0B0F17] p-space-md rounded-lg border border-[#1E293B]">
+<div class="flex items-center justify-between text-slate-400 pb-space-xs mb-space-xs border-b border-[#1E293B] font-mono font-data-mono-sm text-data-mono-sm">
+<span class="uppercase tracking-widest text-slate-400 flex items-center gap-space-xs font-semibold">
+<span class="material-symbols-outlined text-[13px] text-[#38BDF8]">terminal</span>
+              DIAGNOSTIC LOG STREAM
+            </span>
+<span class="text-[#F59E0B]">BUFFER: 4/1024</span>
+</div>
+<div class="space-y-space-xs font-mono font-data-mono-sm text-data-mono-sm text-slate-300 max-h-48 overflow-y-auto pr-space-xs" id="terminalLogs">
+<div class="hover:text-slate-100 transition-colors flex gap-space-xs">
+<span class="text-slate-500 shrink-0">[14:42:01.102]</span>
+<span class="text-[#38BDF8]">TensorRT kernel initialized in 2.1ms</span>
+</div>
+<div class="hover:text-slate-100 transition-colors flex gap-space-xs">
+<span class="text-slate-500 shrink-0">[14:42:03.419]</span>
+<span class="text-[#10B981]">Batch Monte Carlo 1,000 paths converged in 11ms</span>
+</div>
+<div class="hover:text-slate-100 transition-colors flex gap-space-xs">
+<span class="text-slate-500 shrink-0">[14:42:08.892]</span>
+<span class="text-[#F59E0B]">Local sentiment NLP evaluated 48 headlines</span>
+</div>
+<div class="hover:text-slate-100 transition-colors flex gap-space-xs">
+<span class="text-slate-500 shrink-0">[14:42:15.004]</span>
+<span class="text-slate-200">Memory footprint steady at 4,812 MB VRAM</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- BENCHMARK TOAST / STATUS OVERLAY NOTIFICATION -->
+<div class="fixed bottom-space-xl right-space-xl z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none bg-[#0F172A] border-l-4 border-[#F59E0B] border-y border-r border-[#334155] p-space-md rounded-lg shadow-2xl flex items-center gap-space-md" id="toastNotification">
+<span class="material-symbols-outlined text-[#F59E0B] text-[20px]">verified</span>
+<div>
+<div class="font-headline-sm text-headline-sm text-slate-100 font-bold" id="toastTitle">CONFIG SYNCHRONIZED</div>
+<div class="font-mono font-data-mono-sm text-data-mono-sm text-slate-400" id="toastBody">Kernel parameters committed to active local execution pipeline.</div>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    // Slider Interactive Displays
+    const ema9 = document.getElementById('inputEma9');
+    const ema21 = document.getElementById('inputEma21');
+    const sma50 = document.getElementById('inputSma50');
+    const atr = document.getElementById('inputAtr');
+    const monteCarlo = document.getElementById('inputMonteCarlo');
+
+    const labelEma9 = document.getElementById('labelEma9');
+    const labelEma21 = document.getElementById('labelEma21');
+    const labelSma50 = document.getElementById('labelSma50');
+    const labelAtr = document.getElementById('labelAtr');
+    const labelMonteCarlo = document.getElementById('labelMonteCarlo');
+    const atrRiskDisplay = document.getElementById('atrRiskDisplay');
+
+    if (ema9 && labelEma9) {
+      ema9.addEventListener('input', (e) => {
+        labelEma9.textContent = e.target.value;
+      });
+    }
+
+    if (ema21 && labelEma21) {
+      ema21.addEventListener('input', (e) => {
+        labelEma21.textContent = e.target.value;
+      });
+    }
+
+    if (sma50 && labelSma50) {
+      sma50.addEventListener('input', (e) => {
+        labelSma50.textContent = e.target.value;
+      });
+    }
+
+    if (atr && labelAtr && atrRiskDisplay) {
+      atr.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        labelAtr.textContent = val.toFixed(1) + 'x ATR';
+        const base = 142.85;
+        const calculatedStop = (base - (val * 3.7)).toFixed(2);
+        atrRiskDisplay.textContent = '$' + calculatedStop;
+      });
+    }
+
+    if (monteCarlo && labelMonteCarlo) {
+      monteCarlo.addEventListener('input', (e) => {
+        labelMonteCarlo.textContent = Number(e.target.value).toLocaleString() + ' Paths';
+      });
+    }
+
+    // Toast Trigger Helper
+    const toast = document.getElementById('toastNotification');
+    const toastTitle = document.getElementById('toastTitle');
+    const toastBody = document.getElementById('toastBody');
+
+    function triggerToast(title, body) {
+      if (!toast) return;
+      toastTitle.textContent = title;
+      toastBody.textContent = body;
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.add('translate-y-24', 'opacity-0');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 3500);
+    }
+
+    // Reset Defaults
+    const btnReset = document.getElementById('btnResetDefaults');
+    if (btnReset) {
+      btnReset.addEventListener('click', () => {
+        if (ema9) { ema9.value = 9; labelEma9.textContent = '9'; }
+        if (ema21) { ema21.value = 21; labelEma21.textContent = '21'; }
+        if (sma50) { sma50.value = 50; labelSma50.textContent = '50'; }
+        if (atr) { 
+          atr.value = 1.8; 
+          labelAtr.textContent = '1.8x ATR'; 
+          atrRiskDisplay.textContent = '$136.20';
+        }
+        if (monteCarlo) { 
+          monteCarlo.value = 1000; 
+          labelMonteCarlo.textContent = '1,000 Paths'; 
+        }
+        const rr = document.getElementById('inputRrRatio');
+        if (rr) rr.value = '1 : 2.50';
+        triggerToast('PARAMETERS RESET', 'All algorithmic indicators restored to factory baseline.');
+      });
+    }
+
+    // Apply Button
+    const btnApply = document.getElementById('btnApply');
+    if (btnApply) {
+      btnApply.addEventListener('click', () => {
+        triggerToast('CONFIG APPLIED', 'CUDA engine warmed and local inference pipeline updated.');
+        appendLog('Parameter update deployed into local zero-latency tensor.');
+      });
+    }
+
+    // Benchmark Run
+    const btnBenchmark = document.getElementById('btnBenchmark');
+    if (btnBenchmark) {
+      btnBenchmark.addEventListener('click', () => {
+        triggerToast('BENCHMARK COMPLETE', 'Simulated 5,000 iterations: 8.9ms (0 drops).');
+        appendLog('Benchmark run: 5,000 parallel paths evaluated across 24 SM units.');
+      });
+    }
+
+    // Normalizer Test
+    const btnParse = document.getElementById('btnParse');
+    const inputNormalizer = document.getElementById('inputNormalizer');
+    if (btnParse && inputNormalizer) {
+      btnParse.addEventListener('click', () => {
+        const val = inputNormalizer.value;
+        triggerToast('RESOLVED TICKER', 'Mapping generated for: ' + val.substring(0, 30) + '...');
+        appendLog('Regex resolver mapped input to NSE security format in 0.4ms.');
+      });
+    }
+
+    // Append to Terminal Log
+    const logsContainer = document.getElementById('terminalLogs');
+    function appendLog(msg) {
+      if (!logsContainer) return;
+      const now = new Date();
+      const timeStr = '[' + now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0') + ']';
+      const div = document.createElement('div');
+      div.className = 'hover:text-slate-100 transition-colors flex gap-space-xs';
+      div.innerHTML = '<span class="text-slate-500 shrink-0 font-mono">' + timeStr + '</span><span class="text-[#38BDF8] font-mono">' + msg + '</span>';
+      logsContainer.appendChild(div);
+      logsContainer.scrollTop = logsContainer.scrollHeight;
+    }
+  })();
+</script></main><footer class="w-full bg-white border-t border-slate-200 py-space-sm px-margin flex items-center justify-between font-mono font-data-mono-sm text-data-mono-sm text-slate-500"><div>QUANTCORE AI // VER 4.19.8-LOCAL-PROD // IPC SOCK ACTIVE [SOCKET://QUANT.LOCAL]</div><div class="flex items-center gap-space-lg"><span>TELEMETRY TICK: 24,102 FPS: 60.0</span><span>HEAP: 412MB / 64GB</span><span class="text-emerald-700 font-semibold">ZERO-CLOUD CONSTRAINED</span></div></footer></body></html>

@@ -1,0 +1,12 @@
+yfinance>=1.8.0
+curl-cffi>=0.17.0
+pandas>=2.0.0
+numpy>=1.24.0
+scikit-learn>=1.3.0
+scipy>=1.10.0
+plotly>=5.18.0
+Flask>=3.0.0
+flask-cors>=4.0.0
+psutil>=5.9.0
+qrcode>=7.4.0
+Pillow>=10.0.0
