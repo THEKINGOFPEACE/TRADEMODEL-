@@ -8,6 +8,7 @@ Supports:
 """
 
 import re
+import json
 import urllib.parse
 import datetime
 import pandas as pd
@@ -77,13 +78,13 @@ def resolve_symbol(raw_input: str) -> dict:
             slug = groww_match.group(1).lower()
             try:
                 # Scrape Groww page for exact NSE/BSE script codes
-                r_gw = req_session.get(cleaned, headers=HEADERS, verify=False, timeout=6)
+                r_gw = req_session.get(cleaned, headers=HEADERS, verify=False, timeout=10)
                 if r_gw.status_code == 200:
                     m_data = re.search(r'__NEXT_DATA__[^>]*>(.*?)</script>', r_gw.text, re.DOTALL)
                     if m_data:
                         d_gw = json.loads(m_data.group(1))
                         pp = d_gw.get("props", {}).get("pageProps", {})
-                        stk = pp.get("stockData") or pp.get("etfData") or pp.get("data") or {}
+                        stk = pp.get("stockData") or pp.get("etfData") or pp.get("indexData") or pp.get("data") or {}
                         h_gw = stk.get("header", {})
                         nse = h_gw.get("nseScriptCode")
                         bse = h_gw.get("bseScriptCode")
@@ -96,10 +97,13 @@ def resolve_symbol(raw_input: str) -> dict:
                 pass
 
             # Fallback for Groww: clean slug search
-            clean_q = re.sub(r"\b(ltd|limited|corp|inc|pvt|exchange|traded|fund|etf)\b", "", slug.replace("-", " "), flags=re.IGNORECASE).strip()
+            clean_q = slug.replace("-", " ")
+            clean_q = re.sub(r"\bcorpn\b", "corporation", clean_q, flags=re.IGNORECASE)
+            clean_q = re.sub(r"\binds\b", "industries", clean_q, flags=re.IGNORECASE)
+            clean_q = re.sub(r"\b(ltd|limited|corp|inc|pvt|exchange|traded|fund|etf)\b", "", clean_q, flags=re.IGNORECASE).strip()
             try:
                 url_search = f"https://query1.finance.yahoo.com/v1/finance/search?q={urllib.parse.quote(clean_q)}&quotesCount=5&newsCount=0"
-                r_s = req_session.get(url_search, headers=HEADERS, verify=False, timeout=5)
+                r_s = req_session.get(url_search, headers=HEADERS, verify=False, timeout=8)
                 if r_s.status_code == 200:
                     quotes = r_s.json().get("quotes", [])
                     ind_quote = next((q for q in quotes if q.get("symbol", "").endswith((".NS", ".BO"))), None)
@@ -112,6 +116,7 @@ def resolve_symbol(raw_input: str) -> dict:
                         }
             except Exception:
                 pass
+            cleaned = clean_q
 
         # TradingView symbol: https://www.tradingview.com/symbols/NASDAQ-AAPL/ or BINANCE-BTCUSDT/ or NSE-TCS/
         tv_match = re.search(r"(?:in\.)?tradingview\.com/symbols/(?:([a-zA-Z0-9]+)-)?([a-zA-Z0-9]+)", cleaned, re.IGNORECASE)
