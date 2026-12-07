@@ -919,8 +919,13 @@
 
       <!-- 5-DAY MULTI-HORIZON PROJECTION STRIP -->
       <section>
-        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; letter-spacing: 0.05em; margin-bottom: 6px;">
-          5-Day Forward Multi-Horizon Projections (Local ML Ensemble)
+        <div class="flex items-center justify-between" style="flex-wrap:wrap; gap:6px; margin-bottom: 6px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #475569; letter-spacing: 0.05em;">
+            5-Day Forward Multi-Horizon Projections (Recency-Weighted 3-Model Ensemble)
+          </div>
+          <div id="ml-accuracy-badge" class="font-mono" style="font-size:10px; font-weight:700; color:#0f172a; background:#e2e8f0; padding:2px 8px; border-radius:4px;">
+            WALK-FWD VAL MAE: --% | DIR ACC: --%
+          </div>
         </div>
         <div id="daywise-strip" class="day-strip">
           <!-- Rendered dynamically -->
@@ -931,13 +936,14 @@
       <section class="workspace-grid">
         <!-- Candlestick Chart Pane -->
         <div class="module-dark flex flex-col justify-between">
-          <div class="flex items-center justify-between" style="padding-bottom: 6px; border-bottom: 1px solid var(--border-dark);">
-            <div class="flex items-center gap-2 font-mono" style="font-size:11px; font-weight:700;">
-              <span style="color:#f59e0b;">OHLCV INTERACTIVE CHART</span>
+          <div class="flex items-center justify-between" style="padding-bottom: 6px; border-bottom: 1px solid var(--border-dark); flex-wrap:wrap; gap:6px;">
+            <div class="flex items-center gap-2 font-mono" style="font-size:11px; font-weight:700; flex-wrap:wrap;">
+              <span style="color:#f59e0b;">OHLCV + 5D PREDICTED LINE</span>
               <span class="text-slate-text">|</span>
               <span style="color:#38bdf8;">EMA 9</span>
               <span style="color:#a855f7;">EMA 21</span>
-              <span style="color:#f59e0b;">SMA 50</span>
+              <span style="color:#f59e0b;">PRED END</span>
+              <span style="color:#10b981;">PEAK HIGH</span>
             </div>
             <div class="flex items-center gap-1">
               <button class="select-dark" onclick="toggleIndicators('bb')" style="font-size:9px;">BOLLINGER BANDS</button>
@@ -1015,6 +1021,49 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- LIVE SECOND-BY-SECOND STREAM & HIGH-TO-END TRACKER -->
+      <section id="live-stream-section" class="module-dark" style="border-left: 4px solid #10b981;">
+        <div class="flex items-center justify-between" style="padding-bottom: 8px; border-bottom: 1px solid var(--border-dark); flex-wrap: wrap; gap: 8px;">
+          <div class="flex items-center gap-2">
+            <span class="pulse-dot" id="live-stream-dot" style="background:#10b981;"></span>
+            <span style="font-size: 12px; font-weight: 800; color: #f1f5f9; letter-spacing: 0.04em;">LIVE 1-SECOND MARKET STREAM (HIGH → END TRACKER)</span>
+            <span id="live-market-state" class="badge-signal neutral font-mono" style="font-size:9px;">POLLING 1S</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="live-clock" class="font-mono" style="font-size:11px; color:#38bdf8; font-weight:700;">--:--:--</span>
+            <button id="btn-live-toggle" class="btn-action-sm" onclick="toggleLiveStream()">PAUSE 1S</button>
+          </div>
+        </div>
+
+        <!-- Live High-to-End Metrics Strip -->
+        <div class="tiles-grid" style="margin: 8px 0;">
+          <div class="kpi-tile" style="padding: 6px 10px; border-color: rgba(16,185,129,0.35);">
+            <span class="kpi-label" style="color:#34d399;">SESSION HIGH VALUE</span>
+            <span id="live-high-val" class="font-mono" style="font-size:15px; font-weight:800; color:#10b981;">--</span>
+          </div>
+          <div class="kpi-tile" style="padding: 6px 10px; border-color: rgba(245,158,11,0.4);">
+            <span class="kpi-label" style="color:#fbbf24;">CURRENT / END VALUE</span>
+            <span id="live-end-val" class="font-mono" style="font-size:15px; font-weight:800; color:#ffffff;">--</span>
+          </div>
+          <div class="kpi-tile" style="padding: 6px 10px;">
+            <span class="kpi-label">HIGH → END DIFFERENCE</span>
+            <span id="live-high-end-diff" class="font-mono" style="font-size:14px; font-weight:800; color:#fb7185;">--</span>
+          </div>
+          <div class="kpi-tile" style="padding: 6px 10px;">
+            <span class="kpi-label">SESSION LOW &amp; RANGE POS</span>
+            <div class="flex justify-between items-center">
+              <span id="live-low-val" class="font-mono" style="font-size:13px; font-weight:700; color:#94a3b8;">--</span>
+              <span id="live-range-pct" class="font-mono" style="font-size:11px; font-weight:700; color:#38bdf8;">--%</span>
+            </div>
+            <div style="width:100%; height:4px; background:#1e293b; border-radius:2px; overflow:hidden; margin-top:3px;">
+              <div id="live-range-bar" style="width:50%; height:100%; background:linear-gradient(90deg, #f43f5e, #f59e0b, #10b981);"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="live-tick-chart" style="width:100%; height:240px;"></div>
       </section>
 
       <!-- MONTE CARLO (1/2) + NEWS SENTIMENT (1/2) -->
@@ -1409,6 +1458,8 @@
           if (cc && cc.data) Plotly.Plots.resize(cc);
           const mc = document.getElementById('mc-chart');
           if (mc && mc.data) Plotly.Plots.resize(mc);
+          const lc = document.getElementById('live-tick-chart');
+          if (lc && lc.data) Plotly.Plots.resize(lc);
         }
       }, 50);
     }
@@ -1478,6 +1529,8 @@
         if (cc && cc.data) Plotly.Plots.resize(cc);
         const mc = document.getElementById('mc-chart');
         if (mc && mc.data) Plotly.Plots.resize(mc);
+        const lc = document.getElementById('live-tick-chart');
+        if (lc && lc.data) Plotly.Plots.resize(lc);
       }
     });
 
@@ -1558,6 +1611,11 @@
       document.getElementById('hero-price').textContent = `${sym}${formatNum(data.current_price)}`;
       document.getElementById('currency-badge').textContent = cur;
 
+      const dayChg = typeof data.day_change_pct === 'number' ? data.day_change_pct : 0;
+      const chgPill = document.getElementById('price-change-pill');
+      chgPill.textContent = `${dayChg >= 0 ? '+' : ''}${dayChg.toFixed(2)}% Today`;
+      chgPill.className = `badge-signal font-mono ${dayChg >= 0 ? 'strong-buy' : 'strong-sell'}`;
+
       // Scorecard Right KPI Tiles
       const scoreSignal = document.getElementById('score-signal-badge');
       scoreSignal.textContent = data.technical_rating;
@@ -1571,7 +1629,11 @@
       document.getElementById('max-gain-val').textContent = data.trade_setup.max_gain_potential;
       document.getElementById('max-gain-target').textContent = `TARGET: ${sym}${formatNum(data.trade_setup.max_profitable_target)}`;
 
-      // Day-Wise 5-Day Strip
+      const valMae = data.ml_forecast.val_mae_pct ?? '--';
+      const valAcc = data.ml_forecast.val_dir_acc ?? '--';
+      document.getElementById('ml-accuracy-badge').textContent = `WALK-FWD MAE: ${valMae}% | DIR ACC: ${valAcc}%`;
+
+      // Day-Wise 5-Day Strip (with clear High -> End values)
       const strip = document.getElementById('daywise-strip');
       strip.innerHTML = '';
       (data.ml_forecast.day_wise || []).forEach(d => {
@@ -1579,14 +1641,16 @@
         const box = document.createElement('div');
         box.className = `day-box ${isUp ? 'bullish' : 'bearish'}`;
         const highPctStr = (d.high_potential_pct >= 0 ? '+' : '') + d.high_potential_pct + '%';
+        const highToEndDiff = d.target - d.high;
         box.innerHTML = `
           <div class="flex justify-between items-center" style="font-size:10px; font-weight:700; color:#64748b;">
             <span>DAY ${d.day} (T+${d.day})</span>
             <span style="color:${isUp ? '#059669' : '#e11d48'}; font-family:monospace; font-weight:800;">${d.return_pct > 0 ? '+' : ''}${d.return_pct}%</span>
           </div>
           <div style="margin: 4px 0;">
-            <div class="font-mono" style="font-size:15px; font-weight:800; color:#0f172a;">${sym}${formatNum(d.target)}</div>
-            <div class="font-mono text-slate-text" style="font-size:10px; color:#475569;">PEAK: ${sym}${formatNum(d.high)} (${highPctStr})</div>
+            <div class="font-mono" style="font-size:15px; font-weight:800; color:#0f172a;">END: ${sym}${formatNum(d.target)}</div>
+            <div class="font-mono" style="font-size:10px; color:#059669; font-weight:700;">HIGH: ${sym}${formatNum(d.high)} (${highPctStr})</div>
+            <div class="font-mono" style="font-size:9px; color:#64748b;">HIGH→END: ${highToEndDiff >= 0 ? '+' : ''}${sym}${formatNum(Math.abs(highToEndDiff))} | LOW: ${sym}${formatNum(d.low)}</div>
           </div>
           <div class="flex justify-between items-center font-mono" style="background:#f8fafc; border:1px solid #e2e8f0; padding:2px 5px; border-radius:3px; font-size:10px; color:#0284c7;">
             <span>ML PROB</span>
@@ -1667,6 +1731,176 @@
           console.error('Monte Carlo render error:', e);
         }
       }
+
+      // Initialize Live 1-Second Stream Chart for this asset
+      initLiveStreamForAsset(data);
+    }
+
+    // =========================================================================
+    // LIVE 1-SECOND STREAMING ENGINE (HIGH -> END TRACKER)
+    // =========================================================================
+    let liveStreamActive = true;
+    let liveStreamTimer = null;
+    let livePollInFlight = false;
+    let liveTimes = [];
+    let livePrices = [];
+    let liveStreamSymbol = null;
+    let liveDay1Target = null;
+    let liveCurrencySym = '$';
+
+    async function initLiveStreamForAsset(data) {
+      liveStreamSymbol = data.symbol;
+      liveCurrencySym = getCurrencySymbol(data.currency || 'USD');
+      liveDay1Target = (data.ml_forecast && data.ml_forecast.day_wise && data.ml_forecast.day_wise[0]) ? data.ml_forecast.day_wise[0].target : null;
+      liveTimes = [];
+      livePrices = [];
+
+      if (liveStreamTimer) {
+        clearInterval(liveStreamTimer);
+        liveStreamTimer = null;
+      }
+
+      // Initial fetch with intraday 1m history
+      await pollLiveQuote(true);
+
+      // Start 1-second real-time loop
+      liveStreamTimer = setInterval(() => {
+        if (liveStreamActive && document.getElementById('view-terminal-analyst').classList.contains('active-view')) {
+          pollLiveQuote(false);
+        }
+      }, 1000);
+    }
+
+    function toggleLiveStream() {
+      liveStreamActive = !liveStreamActive;
+      const btn = document.getElementById('btn-live-toggle');
+      const dot = document.getElementById('live-stream-dot');
+      if (liveStreamActive) {
+        btn.textContent = 'PAUSE 1S';
+        dot.style.background = '#10b981';
+        pollLiveQuote(false);
+      } else {
+        btn.textContent = 'RESUME 1S';
+        dot.style.background = '#64748b';
+      }
+    }
+
+    async function pollLiveQuote(withIntraday = false) {
+      if (!liveStreamSymbol || livePollInFlight) return;
+      livePollInFlight = true;
+      try {
+        const resp = await fetch(`/api/live-quote?q=${encodeURIComponent(liveStreamSymbol)}&intraday=${withIntraday ? '1' : '0'}`);
+        const q = await resp.json();
+        if (!q.success) return;
+
+        if (withIntraday && Array.isArray(q.ticks) && q.ticks.length > 0) {
+          liveTimes = q.ticks.map(t => t.time);
+          livePrices = q.ticks.map(t => t.price);
+        }
+
+        // Append latest live second-by-second tick
+        const nowStr = q.timestamp || new Date().toTimeString().slice(0, 8);
+        liveTimes.push(nowStr);
+        livePrices.push(q.price);
+        if (liveTimes.length > 120) {
+          liveTimes.shift();
+          livePrices.shift();
+        }
+
+        updateLiveStreamUI(q);
+      } catch (e) {
+        // Ignore transient poll errors silently
+      } finally {
+        livePollInFlight = false;
+      }
+    }
+
+    function updateLiveStreamUI(q) {
+      const sym = liveCurrencySym;
+      document.getElementById('live-clock').textContent = `LAST TICK: ${q.timestamp}`;
+      const stateEl = document.getElementById('live-market-state');
+      stateEl.textContent = q.market_state === 'REGULAR' ? 'LIVE EXCHANGE • 1S' : `${q.market_state} • 1S POLL`;
+      stateEl.className = `badge-signal font-mono ${q.market_state === 'REGULAR' ? 'strong-buy' : 'neutral'}`;
+
+      document.getElementById('live-high-val').textContent = `${sym}${formatNum(q.day_high)}`;
+      document.getElementById('live-end-val').textContent = `${sym}${formatNum(q.price)}`;
+      document.getElementById('live-low-val').textContent = `LOW: ${sym}${formatNum(q.day_low)}`;
+
+      const diffSign = q.high_to_end_diff >= 0 ? '+' : '-';
+      const diffEl = document.getElementById('live-high-end-diff');
+      diffEl.textContent = `${diffSign}${sym}${formatNum(Math.abs(q.high_to_end_diff))} (${q.high_to_end_pct >= 0 ? '+' : ''}${q.high_to_end_pct}%)`;
+      diffEl.style.color = q.high_to_end_diff >= -0.001 ? '#10b981' : '#fb7185';
+
+      // Range position bar (0% at Day Low -> 100% at Day High)
+      const span = q.day_high - q.day_low;
+      const rangePct = span > 0 ? Math.min(100, Math.max(0, ((q.price - q.day_low) / span) * 100)) : 50;
+      document.getElementById('live-range-pct').textContent = `${rangePct.toFixed(0)}% of High`;
+      document.getElementById('live-range-bar').style.width = `${rangePct}%`;
+
+      // Update Hero Price dynamically on live ticks
+      document.getElementById('hero-price').textContent = `${sym}${formatNum(q.price)}`;
+      const chgPill = document.getElementById('price-change-pill');
+      chgPill.textContent = `${q.change_pct >= 0 ? '+' : ''}${q.change_pct.toFixed(2)}% Today`;
+      chgPill.className = `badge-signal font-mono ${q.change_pct >= 0 ? 'strong-buy' : 'strong-sell'}`;
+
+      if (!window.Plotly || liveTimes.length === 0) return;
+
+      const xArr = liveTimes;
+      const highLine = xArr.map(() => q.day_high);
+      const lowLine = xArr.map(() => q.day_low);
+      const traces = [
+        {
+          x: xArr,
+          y: livePrices,
+          type: 'scatter',
+          mode: 'lines+markers',
+          name: 'Live Price (1s)',
+          line: { color: '#38bdf8', width: 2.5 },
+          marker: { size: 4, color: '#f59e0b' },
+          fill: 'tozeroy',
+          fillcolor: 'rgba(56, 189, 248, 0.08)'
+        },
+        {
+          x: xArr,
+          y: highLine,
+          type: 'scatter',
+          mode: 'lines',
+          name: `Session High (${sym}${formatNum(q.day_high)})`,
+          line: { color: '#10b981', width: 1.5, dash: 'dash' }
+        },
+        {
+          x: xArr,
+          y: lowLine,
+          type: 'scatter',
+          mode: 'lines',
+          name: `Session Low (${sym}${formatNum(q.day_low)})`,
+          line: { color: '#f43f5e', width: 1.2, dash: 'dot' }
+        }
+      ];
+
+      if (liveDay1Target) {
+        traces.push({
+          x: xArr,
+          y: xArr.map(() => liveDay1Target),
+          type: 'scatter',
+          mode: 'lines',
+          name: `AI Day-1 End Target (${sym}${formatNum(liveDay1Target)})`,
+          line: { color: '#f59e0b', width: 1.5, dash: 'dashdot' }
+        });
+      }
+
+      const layout = {
+        template: 'plotly_dark',
+        plot_bgcolor: '#0b0f19',
+        paper_bgcolor: '#0b0f19',
+        margin: { l: 48, r: 16, t: 18, b: 32 },
+        height: 240,
+        xaxis: { showgrid: true, gridcolor: '#1e293b', tickfont: { size: 9, color: '#94a3b8' }, nticks: 6 },
+        yaxis: { showgrid: true, gridcolor: '#1e293b', tickfont: { size: 10, color: '#e2e8f0' } },
+        legend: { orientation: 'h', yanchor: 'bottom', y: 1.02, xanchor: 'left', x: 0, font: { size: 9, color: '#cbd5e1' } }
+      };
+
+      Plotly.react('live-tick-chart', traces, layout, { responsive: true, displayModeBar: false });
     }
 
     function getSignalClass(sig) {

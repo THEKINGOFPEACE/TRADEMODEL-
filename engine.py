@@ -17,17 +17,23 @@ from sentiment import fetch_internet_sentiment
 from ai_agent import synthesize_trading_report
 
 
-def build_candlestick_chart(df: pd.DataFrame, symbol: str, key_levels: dict, trade_setup: dict) -> str:
+def build_candlestick_chart(
+    df: pd.DataFrame,
+    symbol: str,
+    key_levels: dict,
+    trade_setup: dict,
+    ml_forecast: dict | None = None,
+) -> str:
     """
     Constructs an interactive 2-pane candlestick chart with moving averages,
-    Bollinger Bands, volume bars, and trade target annotations.
+    Bollinger Bands, volume bars, and a 5-day ML predicted value line (Peak High -> End Target).
     Returns Plotly figure JSON.
     """
     if df.empty:
         return "{}"
 
-    # Take recent 90-120 candles for clean interactive view
-    display_df = df.tail(120).copy()
+    # Take recent 90 candles for clean interactive view alongside 5-day future projection
+    display_df = df.tail(90).copy()
 
     fig = make_subplots(
         rows=2, cols=1,
@@ -106,6 +112,96 @@ def build_candlestick_chart(df: pd.DataFrame, symbol: str, key_levels: dict, tra
             annotation_text=f"Res: {r:,.2f}", annotation_position="bottom left",
             annotation_font=dict(color="#ef4444", size=9),
             row=1, col=1
+        )
+
+    # 4b. 5-Day Predicted Value Line & High-to-End Range Overlay
+    day_wise = (ml_forecast or {}).get("day_wise", [])
+    if day_wise:
+        last_dt = pd.Timestamp(display_df.index[-1])
+        is_crypto = symbol.endswith("-USD") or "=F" in symbol or "=X" in symbol
+        if is_crypto:
+            future_dates = pd.date_range(start=last_dt + pd.Timedelta(days=1), periods=len(day_wise), freq="D")
+        else:
+            future_dates = pd.bdate_range(start=last_dt + pd.offsets.BDay(1), periods=len(day_wise))
+
+        pred_x = [last_dt] + list(future_dates)
+        pred_end_y = [curr_price] + [float(d["target"]) for d in day_wise]
+        pred_high_y = [curr_price] + [float(d["high"]) for d in day_wise]
+        pred_low_y = [curr_price] + [float(d["low"]) for d in day_wise]
+
+        # Shaded 5-Day Prediction Zone
+        fig.add_vrect(
+            x0=last_dt, x1=future_dates[-1],
+            fillcolor="rgba(245, 158, 11, 0.06)",
+            line_width=0,
+            annotation_text="5-Day AI Forecast",
+            annotation_position="top left",
+            annotation_font=dict(color="#f59e0b", size=10),
+            row=1, col=1,
+        )
+
+        # Predicted Low Floor (for translucent band fill)
+        fig.add_trace(
+            go.Scatter(
+                x=pred_x, y=pred_low_y,
+                name="Pred Low Floor",
+                mode="lines",
+                line=dict(color="rgba(244, 63, 94, 0.45)", width=1, dash="dot"),
+                hovertemplate="Low Floor: %{y:,.2f}<extra></extra>",
+            ),
+            row=1, col=1,
+        )
+
+        # Predicted Peak High Line (fills down to Low Floor)
+        fig.add_trace(
+            go.Scatter(
+                x=pred_x, y=pred_high_y,
+                name="Pred Peak High",
+                mode="lines+markers",
+                line=dict(color="#10b981", width=1.6, dash="dash"),
+                marker=dict(size=5, color="#10b981", symbol="triangle-up"),
+                fill="tonexty",
+                fillcolor="rgba(16, 185, 129, 0.10)",
+                hovertemplate="High Value: %{y:,.2f}<extra></extra>",
+            ),
+            row=1, col=1,
+        )
+
+        # Vertical High-to-End Connectors on each future day T+1..T+5
+        for f_dt, d in zip(future_dates, day_wise):
+            fig.add_trace(
+                go.Scatter(
+                    x=[f_dt, f_dt],
+                    y=[float(d["high"]), float(d["target"])],
+                    mode="lines",
+                    line=dict(color="rgba(245, 158, 11, 0.45)", width=1.5),
+                    showlegend=False,
+                    hoverinfo="skip",
+                ),
+                row=1, col=1,
+            )
+
+        # Predicted End/Target Line (Main Bright Amber Curve)
+        hover_labels = ["Today Base"] + [
+            f"Day {d['day']} (T+{d['day']})<br>High: {d['high']:,.2f} → End: {d['target']:,.2f}<br>Move: {d['return_pct']:+.2f}% | Prob: {d['prob_up']}%"
+            for d in day_wise
+        ]
+        point_labels = [""] + [f"{d['target']:,.2f}" for d in day_wise]
+
+        fig.add_trace(
+            go.Scatter(
+                x=pred_x, y=pred_end_y,
+                name="Predicted End Line",
+                mode="lines+markers+text",
+                line=dict(color="#f59e0b", width=3),
+                marker=dict(size=8, color="#f59e0b", symbol="diamond", line=dict(color="#0b0f19", width=1)),
+                text=point_labels,
+                textposition="bottom center",
+                textfont=dict(color="#fde68a", size=9),
+                customdata=hover_labels,
+                hovertemplate="%{customdata}<extra></extra>",
+            ),
+            row=1, col=1,
         )
 
     # 5. Volume Bar Subplot
@@ -234,17 +330,21 @@ def run_full_analysis(query_or_url: str, range_period: str = "1y") -> dict:
     key_levels = calculate_key_levels(df)
     technical_eval = evaluate_technical_score(df)
 
-    # 4. Multi-Horizon ML Predictions & Monte Carlo Simulation
-    ml_forecast = train_and_predict_horizons(df)
+    # 4. Internet News & Market Sentiment (run first so ML ensemble calibrates with sentiment)
+    current_price = float(meta.get("regularMarketPrice") or float(df["Close"].iloc[-1]))
+    sentiment_data = fetch_internet_sentiment(symbol, detected_name)
+
+    # 5. Multi-Horizon ML Predictions & Monte Carlo Simulation
+    ml_forecast = train_and_predict_horizons(
+        df,
+        anchor_price=current_price,
+        sentiment_score=sentiment_data.get("sentiment_score", 0.0),
+    )
     mc_forecast = run_monte_carlo_simulation(df, days_ahead=15, num_simulations=1000)
 
-    # 5. Dynamic Trade Setup
-    current_price = meta.get("regularMarketPrice", float(df["Close"].iloc[-1]))
+    # 6. Dynamic Trade Setup
     atr_val = float(df["ATR_14"].iloc[-1]) if "ATR_14" in df and pd.notna(df["ATR_14"].iloc[-1]) else current_price * 0.02
     trade_setup = generate_trade_setup(current_price, atr_val, key_levels, ml_forecast, mc_forecast)
-
-    # 6. Internet News & Market Sentiment
-    sentiment_data = fetch_internet_sentiment(symbol, detected_name)
 
     # 7. AI Executive Report Synthesizer
     ai_report = synthesize_trading_report(
@@ -260,9 +360,14 @@ def run_full_analysis(query_or_url: str, range_period: str = "1y") -> dict:
         trade_setup=trade_setup,
     )
 
-    # 8. Interactive Plotly Charts
-    chart_json = build_candlestick_chart(df, symbol, key_levels, trade_setup)
+    # 8. Interactive Plotly Charts (with 5-day predicted value line + High->End markers)
+    chart_json = build_candlestick_chart(df, symbol, key_levels, trade_setup, ml_forecast=ml_forecast)
     mc_chart_json = build_monte_carlo_chart(mc_forecast, symbol)
+
+    prev_close = float(df["Close"].iloc[-2]) if len(df) >= 2 else float(meta.get("previousClose") or current_price)
+    day_change_pct = round(((current_price - prev_close) / prev_close) * 100.0, 2) if prev_close > 0 else 0.0
+    day_high = float(df["High"].iloc[-1])
+    day_low = float(df["Low"].iloc[-1])
 
     # Compile Final Consolidated Package
     return {
@@ -272,6 +377,10 @@ def run_full_analysis(query_or_url: str, range_period: str = "1y") -> dict:
         "input_query": query_or_url,
         "meta": meta,
         "current_price": round(current_price, 2),
+        "previous_close": round(prev_close, 2),
+        "day_change_pct": day_change_pct,
+        "day_high": round(day_high, 2),
+        "day_low": round(day_low, 2),
         "currency": meta.get("currency", "USD"),
         "technical_score": technical_eval["score"],
         "technical_rating": technical_eval["rating"],

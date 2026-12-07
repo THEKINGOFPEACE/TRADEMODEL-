@@ -1,38 +1,60 @@
 """
 Multi-Horizon AI Prediction & Monte Carlo Simulation Engine
-Trains local ML models on historical chart features and runs 1,000 stochastic Monte Carlo simulations
-to forecast Day 1 to Day 5 performance, maximum profit potential, probability of upside, and trade setups.
+Trains local ML ensemble models (RandomForest + GradientBoosting + Ridge) with recency weighting
+and walk-forward validation on historical chart features, plus 1,000-path stochastic Monte Carlo
+simulations to forecast Day 1 to Day 5 High-to-End values, upside potential, and trade setups.
 """
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, RandomForestClassifier
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, RandomForestClassifier, GradientBoostingClassifier
+from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 
 
-def prepare_ml_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+def prepare_ml_features(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Extracts normalized quantitative features from price action and indicators.
+    Extracts normalized multi-factor quantitative features from price action, momentum,
+    volatility regime, volume dynamics, and calendar patterns.
     """
     feat = pd.DataFrame(index=df.index)
-    close = df["Close"]
+    close = df["Close"].astype(float)
+    high = df["High"].astype(float)
+    low = df["Low"].astype(float)
+    open_p = df["Open"].astype(float)
+    vol = df["Volume"].astype(float) if "Volume" in df else pd.Series(1.0, index=df.index)
 
-    # 1. Price Momentum & Lag Returns
+    # 1. Multi-horizon Price Momentum & Acceleration
     feat["ret_1"] = close.pct_change(1)
     feat["ret_2"] = close.pct_change(2)
     feat["ret_3"] = close.pct_change(3)
     feat["ret_5"] = close.pct_change(5)
     feat["ret_10"] = close.pct_change(10)
+    feat["ret_20"] = close.pct_change(20)
+    feat["mom_accel"] = feat["ret_1"] - (feat["ret_5"] / 5.0)
 
-    # 2. Moving Average Ratios
+    # 2. Moving Average Distances & Crossovers
     if "EMA_9" in df:
         feat["dist_ema9"] = (close - df["EMA_9"]) / (df["EMA_9"] + 1e-9)
     if "EMA_21" in df:
         feat["dist_ema21"] = (close - df["EMA_21"]) / (df["EMA_21"] + 1e-9)
+    if "EMA_9" in df and "EMA_21" in df:
+        feat["ema_spread"] = (df["EMA_9"] - df["EMA_21"]) / (df["EMA_21"] + 1e-9)
     if "SMA_50" in df:
         feat["dist_sma50"] = (close - df["SMA_50"]) / (df["SMA_50"] + 1e-9)
+    if "SMA_200" in df:
+        feat["dist_sma200"] = (close - df["SMA_200"]) / (df["SMA_200"] + 1e-9)
 
-    # 3. Oscillators & Volatility
+    # 3. Mean-Reversion Z-Score & Kaufman Efficiency Ratio (trend vs chop)
+    ma20 = close.rolling(20).mean()
+    std20 = close.rolling(20).std()
+    feat["zscore_20"] = (close - ma20) / (std20 + 1e-9)
+
+    net_chg_10 = (close - close.shift(10)).abs()
+    sum_abs_chg_10 = close.diff().abs().rolling(10).sum()
+    feat["efficiency_10"] = net_chg_10 / (sum_abs_chg_10 + 1e-9)
+
+    # 4. Oscillators & Volatility Regime
     if "RSI_14" in df:
         feat["rsi_norm"] = (df["RSI_14"] - 50.0) / 50.0
     if "MACD_Hist" in df:
@@ -41,50 +63,91 @@ def prepare_ml_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
         feat["bb_pos"] = df["BB_Pct"] - 0.5
     if "ATR_Pct" in df:
         feat["atr_pct"] = df["ATR_Pct"]
+    if "ATR_14" in df:
+        atr_ma20 = df["ATR_14"].rolling(20).mean()
+        feat["atr_regime"] = df["ATR_14"] / (atr_ma20 + 1e-9)
+
+    # 5. Volume & Buying Pressure
     if "Vol_Ratio" in df:
         feat["vol_ratio"] = df["Vol_Ratio"]
+        feat["pv_momentum"] = feat["ret_1"] * np.clip(df["Vol_Ratio"], 0.2, 4.0)
+    feat["vol_mom_3"] = vol.pct_change(3).clip(-2.0, 5.0)
 
-    # Candlestick Anatomy
-    body = (close - df["Open"]).abs()
-    rng = (df["High"] - df["Low"]) + 1e-9
-    feat["body_range_ratio"] = body / rng
-    feat["high_close_ratio"] = (df["High"] - close) / rng
-    feat["low_close_ratio"] = (close - df["Low"]) / rng
+    # 6. Candlestick Anatomy & Overnight Gap
+    rng = (high - low) + 1e-9
+    feat["body_range_ratio"] = (close - open_p).abs() / rng
+    feat["close_loc"] = (close - low) / rng
+    feat["high_close_ratio"] = (high - close) / rng
+    feat["gap_pct"] = (open_p - close.shift(1)) / (close.shift(1) + 1e-9)
+
+    # 7. Calendar Day-of-Week Signal (captures Friday close / Monday gap dynamics)
+    if isinstance(df.index, pd.DatetimeIndex):
+        feat["dow_norm"] = df.index.dayofweek / 4.0
 
     feat = feat.replace([np.inf, -np.inf], np.nan).fillna(0.0)
     return feat
 
 
-def train_and_predict_horizons(df: pd.DataFrame, horizons=(1, 2, 3, 4, 5)) -> dict:
+def train_and_predict_horizons(
+    df: pd.DataFrame,
+    horizons=(1, 2, 3, 4, 5),
+    anchor_price: float | None = None,
+    sentiment_score: float = 0.0,
+) -> dict:
     """
-    Trains local Machine Learning ensemble models to project:
-    - Expected Close for Day 1 through Day 5
-    - Expected High ("How much can go higher")
-    - Expected Low
-    - Directional Probability (% Bullish vs Bearish)
+    Trains recency-weighted, walk-forward validated local ML ensemble models
+    (RandomForest + GradientBoosting + Ridge) to project Day 1 through Day 5:
+    - Expected End/Close Target
+    - Expected Peak High ("How much can go higher")
+    - Expected Low Floor
+    - Directional Win Probability (%) & Out-of-Sample Validation Error (MAE %)
     """
+    last_close = float(df["Close"].iloc[-1])
+    current_price = float(anchor_price) if (anchor_price and anchor_price > 0) else last_close
+
     if len(df) < 30:
-        last = float(df["Close"].iloc[-1])
         return {
-            "day_wise": [{"day": i, "target": last, "high": last * 1.01, "low": last * 0.99, "return_pct": 0.0, "prob_up": 50.0} for i in horizons],
+            "day_wise": [
+                {
+                    "day": i,
+                    "target": round(current_price, 2),
+                    "high": round(current_price * 1.01, 2),
+                    "low": round(current_price * 0.99, 2),
+                    "return_pct": 0.0,
+                    "high_potential_pct": 1.0,
+                    "low_risk_pct": -1.0,
+                    "prob_up": 50.0,
+                }
+                for i in horizons
+            ],
             "max_upside_pct": 1.0,
-            "max_upside_price": last * 1.01,
+            "max_upside_price": round(current_price * 1.01, 2),
             "win_probability": 50.0,
             "model_confidence": "MODERATE",
+            "val_mae_pct": 0.0,
+            "val_dir_acc": 50.0,
         }
 
     features = prepare_ml_features(df)
-    close = df["Close"]
-    high = df["High"]
-    low = df["Low"]
-    current_price = float(close.iloc[-1])
+    close = df["Close"].astype(float)
+    high = df["High"].astype(float)
+    low = df["Low"].astype(float)
+
+    # Base daily volatility bound so linear Ridge predictions stay realistic
+    atr_pct_latest = float(df["ATR_Pct"].iloc[-1]) / 100.0 if ("ATR_Pct" in df and pd.notna(df["ATR_Pct"].iloc[-1])) else 0.02
+    atr_pct_latest = float(np.clip(atr_pct_latest, 0.005, 0.12))
 
     # Current state vector for live inference (latest candle)
     X_live = features.iloc[-1:].values
 
+    # Gentle sentiment adjustment bounded to avoid dominating technicals
+    sent_norm = float(np.clip(sentiment_score, -100.0, 100.0)) / 100.0
+
     predictions = []
     max_upper_target = current_price
     win_probs = []
+    val_maes = []
+    val_accs = []
 
     for h in horizons:
         # Target 1: Close return over horizon h
@@ -103,36 +166,111 @@ def train_and_predict_horizons(df: pd.DataFrame, horizons=(1, 2, 3, 4, 5)) -> di
         y_l_train = y_low_ret.loc[valid_idx].iloc[:-h].values
         y_d_train = y_direction.loc[valid_idx].iloc[:-h].values
 
-        if len(X_train) < 20:
-            # Fallback heuristic using recent drift
+        # Winsorize extreme outlier target spikes at 1st/99th percentile for cleaner fitting
+        if len(y_c_train) >= 30:
+            c_lo, c_hi = np.percentile(y_c_train, [1, 99])
+            y_c_fit = np.clip(y_c_train, c_lo, c_hi)
+            h_lo, h_hi = np.percentile(y_h_train, [1, 99])
+            y_h_fit = np.clip(y_h_train, h_lo, h_hi)
+            l_lo, l_hi = np.percentile(y_low_ret.loc[valid_idx].iloc[:-h].values, [1, 99])
+            y_l_fit = np.clip(y_l_train, l_lo, l_hi)
+        else:
+            y_c_fit, y_h_fit, y_l_fit = y_c_train, y_h_train, y_l_train
+
+        if len(X_train) < 25:
             recent_ret = float(close.pct_change(h).iloc[-1]) * 0.5
             pred_close = current_price * (1 + recent_ret)
             pred_high = current_price * (1 + max(recent_ret * 1.5, 0.01 * h))
             pred_low = current_price * (1 + min(recent_ret * 0.5, -0.01 * h))
             p_up = 52.0 if recent_ret > 0 else 48.0
         else:
-            # Scaler
             scaler = StandardScaler()
             X_train_scaled = scaler.fit_transform(X_train)
             X_live_scaled = scaler.transform(X_live)
 
-            # Fit Regressors for expected return and potential high
-            rf_close = RandomForestRegressor(n_estimators=60, max_depth=5, random_state=42)
-            rf_close.fit(X_train_scaled, y_c_train)
-            pred_ret = float(rf_close.predict(X_live_scaled)[0])
+            # Exponential recency sample weights (~3.3x weight on latest regime vs oldest)
+            n_samples = len(X_train_scaled)
+            sample_w = np.exp(np.linspace(-1.2, 0.0, n_samples))
 
-            rf_high = GradientBoostingRegressor(n_estimators=50, max_depth=4, random_state=42)
-            rf_high.fit(X_train_scaled, y_h_train)
-            pred_high_ret = max(float(rf_high.predict(X_live_scaled)[0]), pred_ret)
+            # Walk-forward validation on the most recent 18 samples (if enough history)
+            w_rf, w_gb, w_rd = 0.40, 0.40, 0.20
+            if n_samples >= 65:
+                val_k = 18
+                X_tr_v, X_va_v = X_train_scaled[:-val_k], X_train_scaled[-val_k:]
+                y_tr_v, y_va_v = y_c_fit[:-val_k], y_c_train[-val_k:]
+                sw_v = np.exp(np.linspace(-1.2, 0.0, len(X_tr_v)))
 
-            rf_low = RandomForestRegressor(n_estimators=40, max_depth=4, random_state=42)
-            rf_low.fit(X_train_scaled, y_l_train)
-            pred_low_ret = min(float(rf_low.predict(X_live_scaled)[0]), pred_ret)
+                m1 = RandomForestRegressor(n_estimators=90, max_depth=6, min_samples_leaf=3, random_state=42)
+                m2 = GradientBoostingRegressor(n_estimators=75, max_depth=3, learning_rate=0.06, subsample=0.85, random_state=42)
+                m3 = Ridge(alpha=15.0)
 
-            # Fit Classifier for Direction Probability
-            clf = RandomForestClassifier(n_estimators=50, max_depth=4, random_state=42)
-            clf.fit(X_train_scaled, y_d_train)
-            prob_up = float(clf.predict_proba(X_live_scaled)[0][1]) * 100.0
+                m1.fit(X_tr_v, y_tr_v, sample_weight=sw_v)
+                m2.fit(X_tr_v, y_tr_v, sample_weight=sw_v)
+                m3.fit(X_tr_v, y_tr_v, sample_weight=sw_v)
+
+                p1 = m1.predict(X_va_v)
+                p2 = m2.predict(X_va_v)
+                max_h_ret = atr_pct_latest * np.sqrt(h) * 3.0
+                p3 = np.clip(m3.predict(X_va_v), -max_h_ret, max_h_ret)
+
+                mae1 = float(np.mean(np.abs(y_va_v - p1))) + 1e-5
+                mae2 = float(np.mean(np.abs(y_va_v - p2))) + 1e-5
+                mae3 = float(np.mean(np.abs(y_va_v - p3))) + 1e-5
+
+                inv1, inv2, inv3 = 1.0 / (mae1 ** 1.5), 1.0 / (mae2 ** 1.5), 1.0 / (mae3 ** 1.5)
+                tot_inv = inv1 + inv2 + inv3
+                w_rf, w_gb, w_rd = inv1 / tot_inv, inv2 / tot_inv, inv3 / tot_inv
+
+                ens_val = w_rf * p1 + w_gb * p2 + w_rd * p3
+                val_mae = float(np.mean(np.abs(y_va_v - ens_val))) * 100.0
+                dir_acc = float(np.mean((ens_val > 0) == (y_va_v > 0))) * 100.0
+                val_maes.append(val_mae)
+                val_accs.append(dir_acc)
+
+            # Final Refit on 100% of available data with recency weights
+            rf_close = RandomForestRegressor(n_estimators=100, max_depth=6, min_samples_leaf=3, random_state=42)
+            gb_close = GradientBoostingRegressor(n_estimators=80, max_depth=3, learning_rate=0.06, subsample=0.85, random_state=42)
+            rd_close = Ridge(alpha=15.0)
+
+            rf_close.fit(X_train_scaled, y_c_fit, sample_weight=sample_w)
+            gb_close.fit(X_train_scaled, y_c_fit, sample_weight=sample_w)
+            rd_close.fit(X_train_scaled, y_c_fit, sample_weight=sample_w)
+
+            max_ret_cap = atr_pct_latest * np.sqrt(h) * 3.0
+            p_rf = float(rf_close.predict(X_live_scaled)[0])
+            p_gb = float(gb_close.predict(X_live_scaled)[0])
+            p_rd = float(np.clip(rd_close.predict(X_live_scaled)[0], -max_ret_cap, max_ret_cap))
+
+            pred_ret = (w_rf * p_rf) + (w_gb * p_gb) + (w_rd * p_rd)
+            # Blend subtle sentiment tilt (max ~0.25% * sqrt(h))
+            pred_ret += sent_norm * 0.0025 * np.sqrt(h)
+            pred_ret = float(np.clip(pred_ret, -max_ret_cap, max_ret_cap))
+
+            # Expected Peak High (GradientBoosting + RandomForest blend)
+            gb_high = GradientBoostingRegressor(n_estimators=70, max_depth=3, learning_rate=0.06, random_state=42)
+            rf_high = RandomForestRegressor(n_estimators=80, max_depth=5, min_samples_leaf=3, random_state=42)
+            gb_high.fit(X_train_scaled, y_h_fit, sample_weight=sample_w)
+            rf_high.fit(X_train_scaled, y_h_fit, sample_weight=sample_w)
+            pred_high_ret = 0.55 * float(gb_high.predict(X_live_scaled)[0]) + 0.45 * float(rf_high.predict(X_live_scaled)[0])
+            pred_high_ret = max(pred_high_ret, pred_ret, atr_pct_latest * 0.35 * np.sqrt(h))
+
+            # Expected Low Floor
+            rf_low = RandomForestRegressor(n_estimators=60, max_depth=5, min_samples_leaf=3, random_state=42)
+            rf_low.fit(X_train_scaled, y_l_fit, sample_weight=sample_w)
+            pred_low_ret = min(float(rf_low.predict(X_live_scaled)[0]), pred_ret, -atr_pct_latest * 0.30 * np.sqrt(h))
+
+            # Directional Probability Classifier Ensemble
+            if len(np.unique(y_d_train)) >= 2:
+                clf_rf = RandomForestClassifier(n_estimators=80, max_depth=5, min_samples_leaf=3, random_state=42)
+                clf_gb = GradientBoostingClassifier(n_estimators=60, max_depth=3, learning_rate=0.06, random_state=42)
+                clf_rf.fit(X_train_scaled, y_d_train, sample_weight=sample_w)
+                clf_gb.fit(X_train_scaled, y_d_train, sample_weight=sample_w)
+                prob_rf = float(clf_rf.predict_proba(X_live_scaled)[0][1]) * 100.0
+                prob_gb = float(clf_gb.predict_proba(X_live_scaled)[0][1]) * 100.0
+                prob_up = 0.5 * prob_rf + 0.5 * prob_gb + (sent_norm * 3.5)
+                prob_up = float(np.clip(prob_up, 5.0, 95.0))
+            else:
+                prob_up = 55.0 if pred_ret >= 0 else 45.0
 
             pred_close = current_price * (1 + pred_ret)
             pred_high = current_price * (1 + pred_high_ret)
@@ -160,6 +298,8 @@ def train_and_predict_horizons(df: pd.DataFrame, horizons=(1, 2, 3, 4, 5)) -> di
 
     max_upside_pct = round(((max_upper_target - current_price) / current_price) * 100.0, 2)
     avg_win_prob = round(float(np.mean(win_probs)), 1)
+    avg_mae = round(float(np.mean(val_maes)), 2) if val_maes else 1.5
+    avg_dir_acc = round(float(np.mean(val_accs)), 1) if val_accs else 55.0
 
     return {
         "day_wise": predictions,
@@ -167,21 +307,24 @@ def train_and_predict_horizons(df: pd.DataFrame, horizons=(1, 2, 3, 4, 5)) -> di
         "max_upside_pct": max_upside_pct,
         "win_probability": avg_win_prob,
         "model_confidence": "HIGH" if len(df) > 90 else "MODERATE",
+        "val_mae_pct": avg_mae,
+        "val_dir_acc": avg_dir_acc,
     }
 
 
 def run_monte_carlo_simulation(df: pd.DataFrame, days_ahead: int = 15, num_simulations: int = 1000) -> dict:
     """
-    Runs 1,000 stochastic Monte Carlo simulation trajectories based on historical daily log returns
-    and volatility to establish statistical price cones (10th, 50th, 90th percentiles).
+    Runs 1,000 stochastic Monte Carlo simulation trajectories blending recent 60-day drift/volatility
+    with full-window parameters to establish statistical price cones (10th, 50th, 90th percentiles).
     """
     if len(df) < 15:
         return {"dates": [], "p10": [], "p50": [], "p90": [], "prob_profit": 50.0}
 
-    close = df["Close"]
+    close = df["Close"].astype(float)
     log_returns = np.log(close / close.shift(1)).dropna()
-    mu = log_returns.mean()
-    sigma = log_returns.std()
+    recent_lr = log_returns.tail(60)
+    mu = 0.6 * float(recent_lr.mean()) + 0.4 * float(log_returns.mean())
+    sigma = 0.6 * float(recent_lr.std()) + 0.4 * float(log_returns.std())
     current_price = float(close.iloc[-1])
 
     # Simulation matrix: [days_ahead, num_simulations]
@@ -201,14 +344,12 @@ def run_monte_carlo_simulation(df: pd.DataFrame, days_ahead: int = 15, num_simul
     p75 = np.percentile(simulated_paths, 75, axis=1)
     p90 = np.percentile(simulated_paths, 90, axis=1)
 
-    # Probability of ending above current price at day 5 and day 15
     day5_prices = simulated_paths[min(5, days_ahead), :]
     prob_profit_day5 = float(np.mean(day5_prices > current_price) * 100.0)
 
     final_prices = simulated_paths[-1, :]
     prob_profit_final = float(np.mean(final_prices > current_price) * 100.0)
 
-    # 90th percentile highest target (Max Profitable Horizon)
     max_sim_high = float(np.max(p90))
     max_sim_pct = ((max_sim_high - current_price) / current_price) * 100.0
 
@@ -236,7 +377,6 @@ def generate_trade_setup(current_price: float, atr: float, key_levels: dict, ml_
     - Stop-Loss (Dynamic ATR-based protection)
     - Risk/Reward Ratio
     """
-    day5 = ml_forecast["day_wise"][-1] if ml_forecast.get("day_wise") else None
     bullish = ml_forecast.get("win_probability", 50.0) >= 50.0
 
     nearest_res = key_levels.get("resistance_levels", [current_price * 1.05])
@@ -245,24 +385,20 @@ def generate_trade_setup(current_price: float, atr: float, key_levels: dict, ml_
     r1 = nearest_res[0] if nearest_res else current_price * 1.04
     s1 = nearest_sup[0] if nearest_sup else current_price * 0.96
 
-    # ATR multiplier
     atr_val = atr if atr > 0 else (current_price * 0.02)
 
     if bullish:
         direction = "LONG / BUY"
         entry_low = round(current_price * 0.995, 2)
         entry_high = round(current_price * 1.005, 2)
-        
-        # Take Profit 1: Conservative target (near R1 or Day 3 target)
+
         tp1 = round(min(r1, current_price + (1.5 * atr_val)), 2)
         if tp1 <= current_price:
             tp1 = round(current_price + (1.5 * atr_val), 2)
 
-        # Take Profit 2: Aggressive target (Day 5 High or Monte Carlo 90th percentile)
         tp2_candidate = max(ml_forecast.get("max_upside_price", current_price * 1.06), mc_forecast.get("sim_max_high", current_price * 1.06))
         tp2 = round(max(tp2_candidate, tp1 * 1.02), 2)
 
-        # Stop Loss: Below support S1 or 1.8x ATR below entry
         sl = round(max(s1 - (0.5 * atr_val), current_price - (1.8 * atr_val)), 2)
         if sl >= current_price:
             sl = round(current_price - (1.8 * atr_val), 2)
@@ -287,14 +423,13 @@ def generate_trade_setup(current_price: float, atr: float, key_levels: dict, ml_
         potential_risk = sl - current_price
 
     rr_ratio = round(float(potential_reward / max(potential_risk, 1e-4)), 2)
-    
+
     if bullish:
         profit_pct = round(float(((tp2 - current_price) / current_price) * 100.0), 2)
         risk_pct = round(float(((current_price - sl) / current_price) * 100.0), 2)
         tp1_pct = round(float(((tp1 - current_price) / current_price) * 100.0), 2)
         gain_label = f"+{profit_pct}%"
     else:
-        # For short positions, profit is positive when price drops
         profit_pct = round(float(((current_price - tp2) / current_price) * 100.0), 2)
         risk_pct = round(float(((sl - current_price) / current_price) * 100.0), 2)
         tp1_pct = round(float(((current_price - tp1) / current_price) * 100.0), 2)

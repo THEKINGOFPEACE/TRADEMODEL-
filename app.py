@@ -10,6 +10,7 @@ import base64
 from flask import Flask, render_template, request, jsonify
 from flask_cors import CORS
 from engine import run_full_analysis
+from data_loader import fetch_live_quote
 from screener import get_screener_data, _CACHE
 from system_monitor import get_system_telemetry
 
@@ -77,6 +78,19 @@ def api_analyze():
         return jsonify(result)
     except Exception as e:
         return jsonify({"success": False, "error": f"Internal server error: {str(e)}"}), 500
+
+
+@app.route("/api/live-quote")
+def api_live_quote():
+    query = request.args.get("q", "BTC-USD").strip()
+    include_intraday = request.args.get("intraday", "1") == "1"
+    if not query:
+        return jsonify({"success": False, "error": "Query parameter 'q' is required."}), 400
+    try:
+        quote = fetch_live_quote(query, include_intraday=include_intraday)
+        return jsonify(quote)
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
 
 
 @app.route("/api/screener")

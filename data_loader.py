@@ -9,10 +9,14 @@ Supports:
 
 import re
 import json
+import time
 import urllib.parse
 import datetime
 import pandas as pd
 import numpy as np
+
+# In-memory cache so 1-second live quote polling never re-scrapes Groww/TradingView URLs
+_SYMBOL_RESOLVE_CACHE: dict[str, tuple[float, dict]] = {}
 
 try:
     import curl_cffi.requests as req_session
@@ -304,6 +308,94 @@ def fetch_ohlcv(symbol: str, range_period: str = "1y", interval: str = "1d") -> 
             meta["fiftyTwoWeekLow"] = float(df["Low"].min())
 
     return df, meta
+
+
+def resolve_symbol_cached(raw_input: str, ttl_seconds: int = 300) -> dict:
+    """Cached wrapper around resolve_symbol for fast 1-second live polling."""
+    key = raw_input.strip().lower()
+    now = time.time()
+    cached = _SYMBOL_RESOLVE_CACHE.get(key)
+    if cached and (now - cached[0]) < ttl_seconds:
+        return cached[1]
+    res = resolve_symbol(raw_input)
+    _SYMBOL_RESOLVE_CACHE[key] = (now, res)
+    return res
+
+
+def fetch_live_quote(raw_input: str, include_intraday: bool = True) -> dict:
+    """
+    Fetches ultra-fast live quote & intraday 1-minute ticks for real-time 1-second streaming charts,
+    including session High Value, Low Value, Current/End Price, and High-to-End spread.
+    """
+    resolved = resolve_symbol_cached(raw_input)
+    symbol = resolved["symbol"]
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=1d&interval=1m&includePrePost=true"
+    try:
+        resp = req_session.get(url, headers=HEADERS, verify=False, timeout=5)
+        if resp.status_code != 200:
+            return {"success": False, "symbol": symbol, "error": f"HTTP {resp.status_code}"}
+
+        payload = resp.json()
+        chart_res = payload.get("chart", {}).get("result", [])
+        if not chart_res:
+            return {"success": False, "symbol": symbol, "error": "Empty live feed"}
+
+        result = chart_res[0]
+        m = result.get("meta", {})
+        timestamps = result.get("timestamp") or []
+        quotes = (result.get("indicators", {}).get("quote") or [{}])[0]
+        closes = quotes.get("close") or []
+        highs = quotes.get("high") or []
+        lows = quotes.get("low") or []
+
+        valid_pts = [
+            (ts, float(c))
+            for ts, c in zip(timestamps, closes)
+            if ts is not None and c is not None and c > 0
+        ]
+        valid_highs = [float(h) for h in highs if h is not None and h > 0]
+        valid_lows = [float(l) for l in lows if l is not None and l > 0]
+
+        live_price = float(m.get("regularMarketPrice") or (valid_pts[-1][1] if valid_pts else 0.0))
+        prev_close = float(m.get("chartPreviousClose") or m.get("previousClose") or live_price)
+        day_high = float(m.get("regularMarketDayHigh") or (max(valid_highs) if valid_highs else live_price))
+        day_low = float(m.get("regularMarketDayLow") or (min(valid_lows) if valid_lows else live_price))
+        day_high = max(day_high, live_price)
+        day_low = min(day_low, live_price)
+
+        change = live_price - prev_close
+        change_pct = (change / prev_close * 100.0) if prev_close > 0 else 0.0
+        high_to_end_diff = live_price - day_high
+        high_to_end_pct = (high_to_end_diff / day_high * 100.0) if day_high > 0 else 0.0
+
+        ticks = []
+        if include_intraday and valid_pts:
+            for ts, val in valid_pts[-45:]:
+                ticks.append({
+                    "time": datetime.datetime.fromtimestamp(ts).strftime("%H:%M:%S"),
+                    "price": round(val, 4),
+                })
+
+        return {
+            "success": True,
+            "symbol": symbol,
+            "name": resolved.get("name", symbol),
+            "currency": m.get("currency", "USD"),
+            "market_state": m.get("marketState", "REGULAR"),
+            "price": round(live_price, 4),
+            "previous_close": round(prev_close, 4),
+            "day_high": round(day_high, 4),
+            "day_low": round(day_low, 4),
+            "change": round(change, 4),
+            "change_pct": round(change_pct, 2),
+            "high_to_end_diff": round(high_to_end_diff, 4),
+            "high_to_end_pct": round(high_to_end_pct, 2),
+            "volume": int(m.get("regularMarketVolume") or 0),
+            "timestamp": datetime.datetime.now().strftime("%H:%M:%S"),
+            "ticks": ticks,
+        }
+    except Exception as e:
+        return {"success": False, "symbol": symbol, "error": str(e)}
 
 
 if __name__ == "__main__":
