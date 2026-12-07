@@ -945,9 +945,13 @@
               <span style="color:#f59e0b;">PRED END</span>
               <span style="color:#10b981;">PEAK HIGH</span>
             </div>
-            <div class="flex items-center gap-1">
-              <button class="select-dark" onclick="toggleIndicators('bb')" style="font-size:9px;">BOLLINGER BANDS</button>
-              <button class="select-dark" onclick="exportChartPng()" style="font-size:9px;">EXPORT PNG</button>
+            <div class="flex items-center gap-1" style="flex-wrap:wrap;">
+              <button class="select-dark" onclick="zoomChart('candlestick-chart', 'in')" title="Zoom In" style="font-size:10px; padding:4px 8px; color:#fde68a;">+ ZOOM IN</button>
+              <button class="select-dark" onclick="zoomChart('candlestick-chart', 'out')" title="Zoom Out" style="font-size:10px; padding:4px 8px; color:#cbd5e1;">− ZOOM OUT</button>
+              <button class="select-dark" onclick="zoomChart('candlestick-chart', 'reset')" title="Reset Zoom" style="font-size:10px; padding:4px 8px; color:#38bdf8;">⟲ RESET</button>
+              <button class="select-dark" onclick="togglePanMode('candlestick-chart', this)" title="Toggle Drag Pan / Box Zoom" style="font-size:9px;">PAN: OFF</button>
+              <button class="select-dark" onclick="toggleIndicators('bb')" style="font-size:9px;">BB</button>
+              <button class="select-dark" onclick="exportChartPng()" style="font-size:9px;">PNG</button>
             </div>
           </div>
           <div id="candlestick-chart" style="width:100%; height:460px;"></div>
@@ -1031,8 +1035,11 @@
             <span style="font-size: 12px; font-weight: 800; color: #f1f5f9; letter-spacing: 0.04em;">LIVE 1-SECOND MARKET STREAM (HIGH → END TRACKER)</span>
             <span id="live-market-state" class="badge-signal neutral font-mono" style="font-size:9px;">POLLING 1S</span>
           </div>
-          <div class="flex items-center gap-2">
-            <span id="live-clock" class="font-mono" style="font-size:11px; color:#38bdf8; font-weight:700;">--:--:--</span>
+          <div class="flex items-center gap-1" style="flex-wrap:wrap;">
+            <span id="live-clock" class="font-mono" style="font-size:11px; color:#38bdf8; font-weight:700; margin-right:4px;">--:--:--</span>
+            <button class="select-dark" onclick="zoomChart('live-tick-chart', 'in')" title="Zoom In" style="font-size:10px; padding:3px 7px; color:#fde68a;">+</button>
+            <button class="select-dark" onclick="zoomChart('live-tick-chart', 'out')" title="Zoom Out" style="font-size:10px; padding:3px 7px; color:#cbd5e1;">−</button>
+            <button class="select-dark" onclick="zoomChart('live-tick-chart', 'reset')" title="Reset Zoom" style="font-size:10px; padding:3px 7px; color:#38bdf8;">⟲</button>
             <button id="btn-live-toggle" class="btn-action-sm" onclick="toggleLiveStream()">PAUSE 1S</button>
           </div>
         </div>
@@ -1713,11 +1720,21 @@
       const ai = data.ai_report;
       document.getElementById('ai-thesis-summary').innerHTML = ai.executive_summary.replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fff;">$1</strong>');
 
-      // Plotly Charts
+      // Plotly Charts (with full Mouse-Wheel, Pinch, Box-Zoom & ModeBar enabled)
+      const plotlyCfg = {
+        responsive: true,
+        scrollZoom: true,
+        displayModeBar: true,
+        displaylogo: false,
+        modeBarButtonsToRemove: ['lasso2d', 'select2d']
+      };
+
       if (window.Plotly && data.chart_json) {
         try {
           const chartObj = JSON.parse(data.chart_json);
-          Plotly.newPlot('candlestick-chart', chartObj.data, chartObj.layout, { responsive: true, displayModeBar: false });
+          chartObj.layout = chartObj.layout || {};
+          chartObj.layout.dragmode = 'zoom';
+          Plotly.newPlot('candlestick-chart', chartObj.data, chartObj.layout, plotlyCfg);
         } catch (e) {
           console.error('Candlestick render error:', e);
         }
@@ -1726,7 +1743,9 @@
       if (window.Plotly && data.mc_chart_json) {
         try {
           const mcObj = JSON.parse(data.mc_chart_json);
-          Plotly.newPlot('mc-chart', mcObj.data, mcObj.layout, { responsive: true, displayModeBar: false });
+          mcObj.layout = mcObj.layout || {};
+          mcObj.layout.dragmode = 'zoom';
+          Plotly.newPlot('mc-chart', mcObj.data, mcObj.layout, plotlyCfg);
         } catch (e) {
           console.error('Monte Carlo render error:', e);
         }
@@ -1893,6 +1912,8 @@
         template: 'plotly_dark',
         plot_bgcolor: '#0b0f19',
         paper_bgcolor: '#0b0f19',
+        uirevision: liveStreamSymbol || 'live',
+        dragmode: 'zoom',
         margin: { l: 48, r: 16, t: 18, b: 32 },
         height: 240,
         xaxis: { showgrid: true, gridcolor: '#1e293b', tickfont: { size: 9, color: '#94a3b8' }, nticks: 6 },
@@ -1900,7 +1921,83 @@
         legend: { orientation: 'h', yanchor: 'bottom', y: 1.02, xanchor: 'left', x: 0, font: { size: 9, color: '#cbd5e1' } }
       };
 
-      Plotly.react('live-tick-chart', traces, layout, { responsive: true, displayModeBar: false });
+      Plotly.react('live-tick-chart', traces, layout, {
+        responsive: true,
+        scrollZoom: true,
+        displayModeBar: true,
+        displaylogo: false,
+        modeBarButtonsToRemove: ['lasso2d', 'select2d']
+      });
+    }
+
+    // =========================================================================
+    // INTERACTIVE CHART ZOOM IN / ZOOM OUT / PAN / RESET CONTROLLERS
+    // =========================================================================
+    function zoomChart(chartId, action) {
+      const gd = document.getElementById(chartId);
+      if (!gd || !gd._fullLayout || !window.Plotly) return;
+
+      if (action === 'reset') {
+        Plotly.relayout(chartId, {
+          'xaxis.autorange': true,
+          'yaxis.autorange': true
+        });
+        return;
+      }
+
+      const xa = gd._fullLayout.xaxis;
+      const ya = gd._fullLayout.yaxis;
+      if (!xa || !xa.range || xa.range.length < 2) return;
+
+      const factor = action === 'in' ? 0.6 : 1.65;
+      const yFactor = action === 'in' ? 0.78 : 1.28;
+
+      if (xa.type === 'date') {
+        const t0 = new Date(xa.range[0]).getTime();
+        const t1 = new Date(xa.range[1]).getTime();
+        const span = Math.max(t1 - t0, 3600 * 1000);
+        const newSpan = span * factor;
+        // Anchor toward latest candle / 5-day prediction right side
+        const newT1 = t1;
+        const newT0 = newT1 - newSpan;
+
+        const update = {
+          'xaxis.range': [new Date(newT0).toISOString(), new Date(newT1).toISOString()]
+        };
+        if (ya && ya.range && ya.range.length === 2) {
+          const yMid = (ya.range[0] + ya.range[1]) / 2;
+          const yHalf = ((ya.range[1] - ya.range[0]) / 2) * yFactor;
+          update['yaxis.range'] = [yMid - yHalf, yMid + yHalf];
+        }
+        Plotly.relayout(chartId, update);
+      } else {
+        const r0 = Number(xa.range[0]);
+        const r1 = Number(xa.range[1]);
+        const span = Math.max(r1 - r0, 2);
+        const newSpan = Math.max(3, span * factor);
+        const newR1 = r1;
+        const newR0 = newR1 - newSpan;
+
+        const update = { 'xaxis.range': [newR0, newR1] };
+        if (ya && ya.range && ya.range.length === 2) {
+          const yMid = (ya.range[0] + ya.range[1]) / 2;
+          const yHalf = ((ya.range[1] - ya.range[0]) / 2) * yFactor;
+          update['yaxis.range'] = [yMid - yHalf, yMid + yHalf];
+        }
+        Plotly.relayout(chartId, update);
+      }
+    }
+
+    function togglePanMode(chartId, btn) {
+      const gd = document.getElementById(chartId);
+      if (!gd || !gd._fullLayout || !window.Plotly) return;
+      const isPan = gd._fullLayout.dragmode === 'pan';
+      const nextMode = isPan ? 'zoom' : 'pan';
+      Plotly.relayout(chartId, { dragmode: nextMode });
+      if (btn) {
+        btn.textContent = nextMode === 'pan' ? 'PAN: ON' : 'PAN: OFF';
+        btn.style.color = nextMode === 'pan' ? '#10b981' : '#e2e8f0';
+      }
     }
 
     function getSignalClass(sig) {
