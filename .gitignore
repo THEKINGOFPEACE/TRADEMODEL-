@@ -49,3 +49,4 @@ $RECYCLE.BIN/
 # Logs & Temporary Cache
 *.log
 .cache/
+cloudflared.exe
