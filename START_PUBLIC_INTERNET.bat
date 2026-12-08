@@ -18,8 +18,8 @@ timeout /t 3 /nobreak >nul
 
 echo [2/2] Opening secure HTTPS public internet tunnel...
 echo.
-echo >>> Look for the https://xxxx.trycloudflare.com link below!
-echo >>> You can open that link from ANY phone, mobile data, or PC worldwide.
+echo Look for the https://xxxx.trycloudflare.com link below!
+echo You can open that link from ANY phone, mobile data, or PC worldwide.
 echo.
 cloudflared.exe tunnel --url http://127.0.0.1:5000
 pause
